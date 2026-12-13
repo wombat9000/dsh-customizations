@@ -29,7 +29,7 @@ export function registerReplyFixture(ctx, { prepareFixtureSession, persistSessio
           } else if (!seeded) {
             const cwd = join(process.cwd(), '..', workspaceName)
             await mkdir(cwd, { recursive: true })
-            await persistSession(ctx, prepareFixtureSession(ctx, id, replyHistory(cwd)))
+            await persistSession(ctx, await prepareFixtureSession(ctx, id, replyHistory(cwd)))
             seeded = true
           } else {
             await scope.workspaceRegistry.unarchiveSession(id)

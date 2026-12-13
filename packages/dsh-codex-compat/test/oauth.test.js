@@ -18,7 +18,9 @@ const { default: CredentialsLocal, parseCredentialsDocument } = await installed(
 const { credentialKey } = await installed('@deepseek-ai/dsh-credentials')
 const { default: LlmRuntime } = await installed('@deepseek-ai/dsh-llm')
 const pi = await installed('@deepseek-ai/dsh-llm-pi-ai')
-const { HostConnectionService } = await installed('@deepseek-ai/dsh-client-connection')
+const { ConnectionAuthentication, HostConnectionService } = await installed(
+  '@deepseek-ai/dsh-client-connection',
+)
 const { default: Storage } = await installed('@deepseek-ai/dsh-storage')
 const StorageJson = await installed('@deepseek-ai/dsh-storage-json')
 const StorageDomain = await installed('@deepseek-ai/dsh-storage-domain')
@@ -428,7 +430,10 @@ test(
     await f.ctx
       .plugin({
         apply: (ctx) => {
-          new HostConnectionService(ctx, [], {})
+          new ConnectionAuthentication(ctx)
+          ctx.inject(['connection.authentication'], (authenticated) => {
+            new HostConnectionService(authenticated, [])
+          })
         },
       })
       .await()

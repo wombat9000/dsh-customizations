@@ -7,8 +7,9 @@ import test from 'node:test'
 import { Context, installed } from '../../dsh-product-mode/test/fixtures.js'
 import { Repositories } from '../dist/src/repositories.js'
 import { managedWorld } from '../dist/src/world.js'
+import { detachedSession } from '../../../tests/support/detached-session.mjs'
 
-// Primary boundary for Dispatch's Git execution: the real DSH 0.2.2-rc.5 local
+// Primary boundary for Dispatch's Git execution: the real DSH 0.3.0-rc.1 local
 // subprocess and filesystem providers and sandbox policy, with a recording
 // sandbox provider. No Host child_process or filesystem call is made by Dispatch.
 
@@ -29,7 +30,11 @@ async function world(t, mode) {
   t.after(() => rm(root, { recursive: true, force: true }))
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  for (const name of ['@deepseek-ai/dsh-session-projection', '@deepseek-ai/dsh-subprocess-local']) {
+  for (const name of [
+    '@deepseek-ai/dsh-session-data-persisted',
+    '@deepseek-ai/dsh-session-projection',
+    '@deepseek-ai/dsh-subprocess-local',
+  ]) {
     const module = await installed(name)
     await ctx.plugin(module.default ?? module, {}).await()
   }
@@ -74,8 +79,7 @@ test('Git runs through the DSH subprocess provider, confined under the Session p
   const linked = join(root, 'linked')
   git(main, 'worktree', 'add', '-q', '-b', 'feature', linked)
   const repositories = new Repositories(w)
-  const { Session } = await installed('@deepseek-ai/dsh-session')
-  const session = Session.create('coord', undefined, {
+  const session = detachedSession({
     version: 4,
     id: 'coord',
     createdAt: 0,

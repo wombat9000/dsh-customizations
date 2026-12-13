@@ -16,9 +16,9 @@ const verifiedRuntime = (() => {
             return false;
         const pi = JSON.parse(readFileSync(piPath, 'utf8'));
         return (isObject(adapter) &&
-            adapter.version === '0.2.2-rc.5' &&
+            adapter.version === '0.3.0-rc.1' &&
             isObject(pi) &&
-            pi.version === '1.3.0');
+            pi.version === '1.9.0');
     }
     catch {
         return false;
@@ -69,7 +69,7 @@ export class CodexFastBridge {
     adapter() {
         if (!verifiedRuntime)
             throw new FastBridgeError();
-        // DSH 0.2.2-rc.5 has no public adapter lookup. Validate before touching this private map.
+        // DSH 0.3.0-rc.1 has no public adapter lookup. Validate before touching this private map.
         const registry = Reflect.get(this.llm, 'adapters');
         if (!(registry instanceof Map))
             throw new FastBridgeError();

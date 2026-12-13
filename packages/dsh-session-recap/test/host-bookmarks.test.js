@@ -9,7 +9,13 @@ const require = createRequire(import.meta.url)
 const cordis = createRequire(require.resolve('@deepseek-ai/cordis'))
 const cli = createRequire(require.resolve('@deepseek-ai/dsh/package.json'))
 const { default: Loader } = await import(cordis.resolve('@deepseek-ai/cordis-plugin-loader'))
-const { default: SessionStore } = await import(cli.resolve('@deepseek-ai/dsh-session'))
+const { default: SessionStore } = await import(cli.resolve('@deepseek-ai/dsh-session-store'))
+const { default: SessionData } = await import(
+  cli.resolve('@deepseek-ai/dsh-session-data-persisted')
+)
+const { default: SessionProjections } = await import(
+  cli.resolve('@deepseek-ai/dsh-session-projection')
+)
 const message = (id, text, role = 'user') => ({
   id,
   role,
@@ -136,7 +142,7 @@ test('turn/start cancels ignored-abort evaluation and no late bookmark state pub
 test('actual Cordis + installed SessionStore event publishes committed session.id to source plugin listener', async (t) => {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  ctx.plugin(SessionStore)
+  for (const plugin of [SessionData, SessionProjections, SessionStore]) ctx.plugin(plugin)
   let handler
   const calls = []
   ctx.provide('llm', { listProviders: () => [], listModels: async () => [] })
@@ -164,7 +170,12 @@ test('actual Cordis + installed SessionStore event publishes committed session.i
   })
   await ctx.loader.await()
   assert.equal(typeof handler, 'function')
-  const session = ctx.sessions.create('actual-session-id')
+  // 0.3.0 publishes a Session the store prepared over created Session data.
+  const session = ctx.sessions.prepare(await ctx.sessionData.create('actual-session-id', {}), {
+    mode: 'create',
+  })
+  ctx.sessions.enter(session)
+  ctx.sessions.announce(session)
   session.append('turn/start', { turn: 1 })
   session.append('user/message', message('real-source-id', 'Please add a test.'), {
     surfaceOp: 'append',

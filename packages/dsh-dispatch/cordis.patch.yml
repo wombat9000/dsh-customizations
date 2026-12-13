@@ -1,5 +1,5 @@
 # Dispatch: one Host-scoped owner plus two additive presets.
-# Dispatch Worker is derived from dsh-web-app 0.2.2-rc.5 Standard; see presets/dispatch-worker/LICENSE.standard.
+# Dispatch Worker is derived from dsh-web-app 0.3.0-rc.1 Standard; see presets/dispatch-worker/LICENSE.standard.
 # Intentional worker differences: persona guidance, dispatch_report, and no delegation group
 # (subagents, workflows) or plugin-manager tools. Standard and saved defaults are unchanged.
 - insert:
@@ -87,9 +87,6 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
-            config:
-              # Set false to drop the apply_patch tool beside edit.
-              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:
@@ -158,9 +155,11 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
-          - id: tool-office
-            name: '@deepseek-ai/dsh-tool-office'
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
           - id: local-dispatch-worker
             name: '@local/dsh-dispatch/worker'

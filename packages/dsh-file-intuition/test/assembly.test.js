@@ -109,7 +109,14 @@ test('reference input examples match the renamed tool contracts', async () => {
 test('actual plugin mounts with native registries and publishes four typed tools', async (t) => {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  for (const suffix of ['system-prompt', 'tools', 'skill']) {
+  for (const suffix of [
+    'session-data-persisted',
+    'session-projection',
+    'system-prompt',
+    'tools',
+    'tool-registry-native',
+    'skill',
+  ]) {
     const plugin = await installed(`@deepseek-ai/dsh-${suffix}`)
     await ctx.plugin(plugin.default ?? plugin, {}).await()
   }
@@ -136,7 +143,7 @@ test('global tools and skill reach different presets and disappear on disposal',
   const names = ['ask_file', 'classify_file', 'score_file', 'scout_files']
   for (const scope of scopes) {
     for (const name of names) {
-      assert.ok(tools.view(scope.key).visible.has(name))
+      assert.ok(tools.get(name, scope.key))
       assert.equal(tools.get(name, scope.key), tools.get(name))
     }
     const skill = await skills.get('file-intuition', { scope: scope.key, cwd: f.directory })
@@ -146,7 +153,7 @@ test('global tools and skill reach different presets and disappear on disposal',
   // Cordis disposal can be asynchronous; assert visibility after cleanup completes.
   await registration.dispose()
   for (const scope of scopes) {
-    for (const name of names) assert.equal(tools.view(scope.key).visible.has(name), false)
+    for (const name of names) assert.equal(tools.get(name, scope.key), undefined)
     assert.equal(
       await skills.get('file-intuition', { scope: scope.key, cwd: f.directory }),
       undefined,

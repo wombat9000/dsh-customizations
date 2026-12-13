@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-suggest-replies",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "description": "Agent-authored follow-up replies above the DSH composer",
   "type": "module",
@@ -23,7 +23,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "dsh": {
     "bundle": {
@@ -39,7 +39,7 @@
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh": "0.2.2-rc.5",
+    "@deepseek-ai/dsh": "0.3.0-rc.1",
     "react": "18.3.1"
   },
   "license": "UNLICENSED"

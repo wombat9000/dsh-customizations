@@ -83,7 +83,7 @@ async function composition(t, legacy) {
     installAnchor: launcherAnchor,
     cwd: home,
     home,
-    overlays: [],
+    overlayPaths: [],
     telemetryDisabledEnv: '1',
   }
   const saved = [
@@ -128,20 +128,26 @@ async function composition(t, legacy) {
     'local-codex-oauth',
     'local-codex-fast',
   ])
-  profile.overlays = [
-    ...rows
-      .filter((row) => !enabled.has(row.id))
-      .map((row) => ({
-        id: row.id,
-        disabled: true,
-        ...(row.group ? { group: false } : {}),
-      })),
-    {
-      id: 'credentials',
-      config: { path: join(home, '.credentials.yaml'), watch: false, dotenvPaths: [] },
-    },
-    { id: 'storage-json', config: { root: join(home, 'storages') } },
-  ]
+  // DSH 0.3.0 reads command-line overlays from files on every composition.
+  const overlay = join(home, 'overlay.patch.yml')
+  await writeFile(
+    overlay,
+    JSON.stringify([
+      ...rows
+        .filter((row) => !enabled.has(row.id))
+        .map((row) => ({
+          id: row.id,
+          disabled: true,
+          ...(row.group ? { group: false } : {}),
+        })),
+      {
+        id: 'credentials',
+        config: { path: join(home, '.credentials.yaml'), watch: false, dotenvPaths: [] },
+      },
+      { id: 'storage-json', config: { root: join(home, 'storages') } },
+    ]),
+  )
+  profile.overlayPaths = [overlay]
   // Native packages resolve from this isolated profile without changing dependencies.
   for (const row of rows.filter(
     (row) => enabled.has(row.id) && row.name.startsWith('@deepseek-ai/'),
@@ -259,8 +265,8 @@ for (const legacy of [false, true]) {
       const routes = [...f.routes]
       assert.deepEqual(
         routes.map((route) => route.path).sort(),
-        // Target Connection also owns the browser /connect handshake route.
-        ['/api', '/codex-fast-integration', '/codex-reconnect', '/connect'],
+        // 0.3.0 Connection mounts only its authenticated /api prefix route.
+        ['/api', '/codex-fast-integration', '/codex-reconnect'],
         'native Connection, Fast and OAuth register their distinct inert routes',
       )
       await entries.find((entry) => entry.options.id === 'local-codex-oauth').fiber.dispose()

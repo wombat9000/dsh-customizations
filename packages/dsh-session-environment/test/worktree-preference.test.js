@@ -4,7 +4,6 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { Session } from '@deepseek-ai/dsh-session'
 import { Context } from '@deepseek-ai/cordis'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
@@ -15,12 +14,16 @@ import {
 } from '../lib/types/worktree-preference.js'
 import { readSessionEnvironment, resolveConfig } from '../lib/index.js'
 import { probeCheckout } from '../lib/types/ci-host.js'
+import { detachedSession } from '../../../tests/support/detached-session.mjs'
 
 const require = createRequire(import.meta.url)
 const launcherRequire = createRequire(require.resolve('@deepseek-ai/dsh/package.json'))
-const { default: SystemPrompt } = await import(
-  pathToFileURL(launcherRequire.resolve('@deepseek-ai/dsh-system-prompt')).href
-)
+const launched = async (name) =>
+  (await import(pathToFileURL(launcherRequire.resolve(name)).href)).default
+// 0.3.0 SystemPrompt reads session projections over the session data service.
+const SessionData = await launched('@deepseek-ai/dsh-session-data-persisted')
+const SessionProjections = await launched('@deepseek-ai/dsh-session-projection')
+const SystemPrompt = await launched('@deepseek-ai/dsh-system-prompt')
 const signal = () => new AbortController().signal
 function gate() {
   let resolve
@@ -56,7 +59,7 @@ function fixture(t) {
     },
   }
   const create = (id, meta = {}) => {
-    const session = Session.create(id, [], {
+    const session = detachedSession({
       id,
       version: 4,
       createdAt: 1,
@@ -301,22 +304,18 @@ test('Environment and CI sample the effective native cwd, not the immutable orig
 async function mounted(t, failure = false) {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  await ctx.plugin(SystemPrompt, {}).await()
+  for (const plugin of [SessionData, SessionProjections, SystemPrompt])
+    await ctx.plugin(plugin, {}).await()
   const sessions = new Map()
   const make = (id, meta = {}) => {
-    const session = Session.create(
+    const session = detachedSession({
+      version: 4,
       id,
-      [],
-      {
-        version: 4,
-        id,
-        createdAt: 1,
-        cwd: '/repo',
-        isSeeded: false,
-        ...meta,
-      },
-      0,
-    )
+      createdAt: 1,
+      cwd: '/repo',
+      isSeeded: false,
+      ...meta,
+    })
     sessions.set(id, session)
     return session
   }

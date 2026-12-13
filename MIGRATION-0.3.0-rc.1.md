@@ -1,0 +1,58 @@
+# DSH 0.3.0-rc.1 migration handoff
+
+This repository targets **DSH `0.3.0-rc.1` only**. Upgrade the runtime and plugin graph together. This handoff does not authorize profile application, deployment, restart, or retained-state conversion.
+
+The official target is the `dsh-v0.3.0-rc.1` tag of [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness/tags), commit `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`.
+
+The [0.2.2-rc.5](MIGRATION-0.2.2-rc.5.md) and earlier handoffs remain unchanged historical records.
+
+## Migration scope
+
+- All bundles, the plugin template and the root development graph pin DSH `0.3.0-rc.1` exactly, including the `@deepseek-ai/dsh` runtime-admission peer. Each bundle receives a patch-version increment.
+- Cordis moves to `4.2.0`, Schemastery to `3.20.0`, `cordis-plugin-group` to `1.2.0` and pi-ai to `1.9.0`, matching the target's own pins.
+- DSH 0.3.0 requires Node `^24.22.3 || >=26.13.1`. Every `engines.node` range follows it, and CI, `.agents/setup`, the README and the repository-setup skill move to Node `24.23.0`.
+
+## Upstream changes the bundles follow
+
+- **Presets.** Upstream Standard replaced `tool-office` with `tool-document`, added the read-only `tool-cordis` before `present`, and dropped the `tool-fs` `applyPatch: false` config. Dispatch, Product mode and Project Steward re-sync those rows. Upstream also added a `chat` preset.
+- **Loader expressions.** `cordis-plugin-loader` 1.2 evaluates `!!js` against the loader context, which no longer exposes `root`. The Product mode and Project Steward bundled-skill paths now use `createRequire(baseUrl)`, as upstream presets do.
+- **Removed and renamed packages.** `dsh-tool-office` became `dsh-tool-document`; `dsh-tool-executor-native` and `dsh-tool-executor-ptc` became `dsh-tool-registry-native` and `dsh-tool-registry-ptc`. `dsh-tool-working-directory`, `client-ui-settings-plugins`, `settings-plugin-inventory`, `personalized-recommendations`, `experimental-cua-macos` and `experimental-ptc-runtime-python` are gone. No bundle source depended on them.
+- **Sessions.** `Session` and the default `SessionStore` plugin moved to `dsh-session-store`; `dsh-session` keeps the log types and `checkSessionLog`. Sessions wrap data from the `sessionData` service (`dsh-session-data-persisted`), and `Session.create` is gone. System prompt, tools, agents, sandbox policy and approvals now inject `sessionProjections`, so every fixture mounts session data and projections first, and tools need a mounted root registry.
+- **Tool registry.** `ToolsService.view(scope)` is gone; tests use `getAll(scope)` and `get(name, scope)`.
+- **Connection and WebServer authentication.** WebServer routes default to `auth: 'required'` and receive the admitted Peer as a third handler argument. Connection mounts only its `/api` prefix route; the browser authenticates with the host sign-in cookie from `dsh-host-authentication-token`. The GitHub, Google auth and Google Drive routes keep their own origin and header checks and now also require that sign-in.
+- **System prompt.** Assemblies carry each section's `order` (and `complete`), and `renderPrompt` trims each section.
+- **Agent loop.** Interrupting a turn before its step opens returns that turn's input to the head of the next-turn queue.
+
+## Test support
+
+- `tests/support/detached-session.mjs` builds the detached in-memory Session that tests previously got from `Session.create`.
+- `tests/support/web-request.mjs` admits a request through the real `webserver/authorize` hook and dispatches it to a route with its Peer.
+- The visual-test seeding plugin (`tests/real-ui/session-fixture.mjs`) creates each display history through `sessionData.create` and flushes the Session's own data instead of opening a separate persistence writer. The projection cache now serves checkpoint rows, so cold titles are read from `checkpointRowsForHeader`.
+
+## Required RPC-owner patch
+
+The published `@deepseek-ai/dsh-client-connection@0.3.0-rc.1` artifact still reads `const owner = this.ctx` in its `rpc` getter. The [target-version RPC-owner patch](patches/dsh-client-connection-0.3.0-rc.1-rpc-owner.patch) is regenerated for the new build layout: it imports `getTraceable` alongside `Service` and resolves the owner with `getTraceable(this.ctx, this.ctx)`. The new `fetch` getter is left unpatched because no bundle uses it.
+
+## Release-age exceptions
+
+The global `minimumReleaseAge: 5760` stays. The exact-version exception list covers every locked package younger than the policy at the target, including the Cordis family, Cosmokit `1.10.0`, Schemastery `3.20.0` and pi-ai, pi-schema and pi-telemetry `1.9.0`.
+
+## Codex Fast bridge
+
+`@deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.1` keeps `current()`, `modelOf()`, `streamWithSnapshot()` and the runtime `adapters` map, and pi-ai `1.9.0` keeps the Codex `onPayload` and `service_tier` contract. The bridge therefore accepts the rc.1 adapter version with pi-ai `1.9.0` exactly, with no hook changes.
+
+## Host operator acceptance sequence
+
+The sequence in the [0.2.0-rc.2 handoff](MIGRATION-0.2.0-rc.2.md) still applies: back up retained state, apply the profile only with explicit approval, and restart through the usual service mechanism after selecting the verified checkout-local launcher. The host also needs Node `24.22.3` or newer before the restart.
+
+## Validation results
+
+Linux x86-64 cloud container, Node `24.23.0`, pnpm `12.21.0`.
+
+| Check                                       | Result                                                       |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| Network install with release-age exceptions | Passed; `pnpm peers check` reports no issues                 |
+| Every bundle's `build` script               | Passed                                                       |
+| `node scripts/check.mjs`                    | Passed: one profile recipe and 43 package references         |
+| Full Node suite, `pnpm test`                | 1672 passed, 0 failed, 7 skipped                             |
+| Browser and visual suites                   | Not run locally (no matching Playwright browser); left to CI |

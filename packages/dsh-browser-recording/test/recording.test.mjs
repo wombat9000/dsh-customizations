@@ -4,7 +4,9 @@ import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import * as Tools from '@deepseek-ai/dsh-tools'
 import * as Prompt from '@deepseek-ai/dsh-system-prompt'
@@ -12,6 +14,13 @@ import * as Recording from '../dist/src/index.js'
 import { validateAction, mergeIntervals, record } from '../dist/src/runner.js'
 import { buildHost } from '../scripts/build-host.mjs'
 import { checkHost } from '../../../scripts/build-host.mjs'
+
+// DSH 0.3.0 builds tools over session projections and a mounted root registry.
+const cli = createRequire(createRequire(import.meta.url).resolve('@deepseek-ai/dsh/package.json'))
+const installed = (name) => import(pathToFileURL(cli.resolve(name)).href)
+const SessionData = await installed('@deepseek-ai/dsh-session-data-persisted')
+const SessionProjections = await installed('@deepseek-ai/dsh-session-projection')
+const ToolRegistry = await installed('@deepseek-ai/dsh-tool-registry-native')
 
 test('strict host build and published execution-world runner stay current', () => {
   checkHost(buildHost())
@@ -172,7 +181,8 @@ async function mount(t, respond) {
       return { done, collected: { stdout: { readFrom: () => ({ text: output, lossy: false }) } } }
     },
   })
-  for (const plugin of [Prompt, Tools]) await ctx.plugin(plugin.default ?? plugin, {}).await()
+  for (const plugin of [SessionData, SessionProjections, Prompt, Tools, ToolRegistry])
+    await ctx.plugin(plugin.default ?? plugin, {}).await()
   const plugin = ctx.plugin(Recording)
   await plugin.await()
   const tools = ctx.get('tools')

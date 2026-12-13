@@ -276,6 +276,10 @@ test('real profile Settings/WebServer lifecycle persists Google Config; Drive co
     ],
     builtins: { projection: Projection, web: WebServer, google: plugin },
     setup(ctx) {
+      // 0.3.0 WebServer routes require an authenticated Peer; the real browser
+      // presents the host sign-in cookie. Admit every fixture request.
+      const peer = { signal: new AbortController().signal }
+      ctx.on('webserver/authorize', () => ({ kind: 'allow', peer }))
       ctx.provide('agents', {
         get() {},
         roots() {

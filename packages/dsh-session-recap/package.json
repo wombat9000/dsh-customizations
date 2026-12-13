@@ -1,6 +1,6 @@
 {
   "name": "@wombat9000/dsh-session-recap",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "description": "Return-to-session recaps with an instance-configured model for DSH Web",
   "type": "module",
@@ -31,7 +31,7 @@
     "test": "node --test test/*.test.*"
   },
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "dsh": {
     "bundle": {
@@ -48,20 +48,20 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/dsh-settings": "0.2.2-rc.5",
-    "@deepseek-ai/schemastery": "3.19.0"
+    "@deepseek-ai/dsh-settings": "0.3.0-rc.1",
+    "@deepseek-ai/schemastery": "3.20.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh": "0.2.2-rc.5",
-    "@deepseek-ai/cordis": "4.1.0",
-    "@deepseek-ai/dsh-api-remotes": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-client-connection": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-client-ui-conversation": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.2.2-rc.5",
+    "@deepseek-ai/dsh": "0.3.0-rc.1",
+    "@deepseek-ai/cordis": "4.2.0",
+    "@deepseek-ai/dsh-api-remotes": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-connection": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-conversation": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-rc.1",
     "react": "18.3.1"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-client-ui-chat": "0.2.2-rc.5"
+    "@deepseek-ai/dsh-client-ui-chat": "0.3.0-rc.1"
   },
   "license": "UNLICENSED"
 }

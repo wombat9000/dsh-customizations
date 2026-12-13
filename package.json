@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@12.21.0",
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "scripts": {
     "apply": "node scripts/apply-profile.mjs",
@@ -20,8 +20,8 @@
     "test:visual:update": "playwright test --update-snapshots"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis-plugin-group": "1.1.0",
-    "@deepseek-ai/dsh": "0.2.2-rc.5",
+    "@deepseek-ai/cordis-plugin-group": "1.2.0",
+    "@deepseek-ai/dsh": "0.3.0-rc.1",
     "@playwright/test": "1.62.0",
     "@types/node": "24.10.1",
     "@types/react": "18.3.28",

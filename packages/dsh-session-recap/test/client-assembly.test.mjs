@@ -8,7 +8,21 @@ const require = createRequire(import.meta.url)
 const managerRequire = createRequire(
   require.resolve('@deepseek-ai/dsh-client-ui-plugin-manager/package.json'),
 )
-const { SlotCore } = await import(managerRequire.resolve('@deepseek-ai/dsh-client-ui-slots'))
+// 0.3.0 ships SlotCore only in the slots browser bundle; run it as the client
+// module loader would, with React as its only possible external.
+function loadSlots() {
+  const loaded = []
+  const window = { __ModuleLoader__: { load: (registration) => loaded.push(registration) } }
+  vm.runInNewContext(
+    readFileSync(managerRequire.resolve('@deepseek-ai/dsh-client-ui-slots/client'), 'utf8'),
+    { window, setTimeout, clearTimeout, queueMicrotask },
+  )
+  return loaded[0].factory((name) => {
+    if (name === 'react') return React
+    throw new Error(`unexpected slots external ${name}`)
+  })
+}
+const { SlotCore } = loadSlots()
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildClient, clientPath } from '../scripts/build-client.mjs'
