@@ -334,10 +334,10 @@ test(
     })
 
     // Supply the Connection endpoint boundary. Cordis, authorization and the store are real.
-    const browserPeer = { signal: t.signal }
+    const browserPeer = { principal: { kind: 'owner' }, signal: t.signal }
+    const guest = { principal: { kind: 'guest' }, signal: t.signal }
     let handler
     f.ctx.provide('connection', {
-      browserPeer,
       rpc: {
         handle(channel, handle) {
           assert.equal(channel, OAUTH_CHANNEL)
@@ -357,7 +357,7 @@ test(
 
     const call = (endpoint, payload = {}, peer = browserPeer) =>
       handler(endpoint, payload, t.signal, peer)
-    assert.equal((await call('start', {}, { signal: t.signal })).ok, false)
+    assert.equal((await call('start', {}, guest)).ok, false)
     const cancelled = (await call('start')).value
     await entered[0].promise
     assert.deepEqual(await call('status', cancelled), { ok: true, value: { phase: 'starting' } })
@@ -372,7 +372,7 @@ test(
 
     const successful = (await call('start')).value
     await entered[1].promise
-    assert.equal((await call('status', successful, { signal: t.signal })).ok, false)
+    assert.equal((await call('status', successful, guest)).ok, false)
     assert.equal((await call('status', { id: 'unrelated-tab' })).ok, false)
     assert.deepEqual(await call('status', successful), {
       ok: true,
