@@ -51,6 +51,9 @@ function fixture(failure) {
             calls.push('flush')
             if (failure === 'flush') throw Error(failure)
           },
+          async close() {
+            calls.push('close data')
+          },
         }
       },
     },
@@ -88,13 +91,14 @@ function fixture(failure) {
   return { ctx, calls }
 }
 
-test('visual seed creates, flushes and reopens its Session data without an agent', async () => {
+test('visual seed creates, flushes, releases and reopens its Session data without an agent', async () => {
   const { ctx, calls } = fixture()
   assert.equal(await seedSession(ctx), 'visual-test-history')
   assert.deepEqual(calls, [
     'create',
     'prepare',
     'flush',
+    'close data',
     'open reader',
     'read',
     'close reader',
@@ -102,9 +106,10 @@ test('visual seed creates, flushes and reopens its Session data without an agent
   ])
 })
 for (const failure of ['create', 'flush', 'read', 'mismatch', 'cache']) {
-  test(`visual seed publishes no cache and leaves no reader open on ${failure} failure`, async () => {
+  test(`visual seed releases its data and publishes no cache on ${failure} failure`, async () => {
     const { ctx, calls } = fixture(failure)
     await assert.rejects(seedSession(ctx))
+    if (failure !== 'create') assert.ok(calls.includes('close data'))
     if (failure === 'cache') assert.deepEqual(calls.slice(-2), ['close reader', 'write cache'])
     else {
       assert.ok(!calls.includes('write cache'))
@@ -156,15 +161,19 @@ test('all synthetic histories reopen through native V4 persistence without tools
       await reader.close()
     }
     if (factory !== approvalCommandSeed) continue
-    const prior = session.snapshotEvents().length
+    // The seed released its handle; reopen for writing as a resumed Session.
+    const live = ctx.sessions.prepare(await ctx.sessionData.open(session.id, { mode: 'write' }), {
+      mode: 'restore',
+    })
+    const prior = live.snapshotEvents().length
     // Prepared Sessions stay read-only until the store announces them.
-    t.after(ctx.sessions.enter(session))
-    ctx.sessions.announce(session)
+    t.after(ctx.sessions.enter(live))
+    ctx.sessions.announce(live)
     for (const turn of [2, 3]) {
-      beginCommandTurn(session, turn)
-      endCommandTurn(session, turn)
+      beginCommandTurn(live, turn)
+      endCommandTurn(live, turn)
     }
-    const advertised = session
+    const advertised = live
       .snapshotEvents()
       .filter((event) => event.type === 'assistant/message')
       .flatMap((event) =>
@@ -177,7 +186,7 @@ test('all synthetic histories reopen through native V4 persistence without tools
       advertised.length,
       'each live call has a distinct chat-node identity',
     )
-    const tail = session.snapshotEvents(prior)
+    const tail = live.snapshotEvents(prior)
     assert.equal(tail.filter((event) => event.type === 'tool/call').length, 2)
     assert.equal(
       fixture.options.seed.some((event) => event.type === 'tool/call'),
@@ -193,10 +202,10 @@ test('all synthetic histories reopen through native V4 persistence without tools
       assert.equal(event.data.message.toolCallId, liveCommandCallId(event.data.turn))
     }
     // The Session's own data holds the write handle and stores the live tail.
-    await session.data.flush()
-    const reopened = await ctx.sessionPersistence.open(session.id, 'read')
+    await live.data.flush()
+    const reopened = await ctx.sessionPersistence.open(live.id, 'read')
     try {
-      assert.deepEqual((await reopened.read()).events, session.snapshotEvents())
+      assert.deepEqual((await reopened.read()).events, live.snapshotEvents())
     } finally {
       await reopened.close()
     }

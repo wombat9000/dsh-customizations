@@ -267,14 +267,17 @@ test('HTTP bodies are strict, account consent accepts only an empty object and p
 test('real profile Settings/WebServer lifecycle persists Google Config; Drive consumes shared auth only', async (t) => {
   const records = new Map(),
     reads = []
+  const { default: SessionData } = await installed('@deepseek-ai/dsh-session-data-persisted')
   const { default: Projection } = await installed('@deepseek-ai/dsh-session-projection')
   const { ctx, profile } = await profileFixture(t, {
     rows: [
+      // 0.3.0 projections fold over the session data service.
+      { id: 'session-data', name: 'cordis:sessionData' },
       { id: 'projection', name: 'cordis:projection' },
       { id: 'web-server', name: 'cordis:web', config: { host: '127.0.0.1', port: 0 } },
       { id: 'custom-google-auth', name: 'cordis:google' },
     ],
-    builtins: { projection: Projection, web: WebServer, google: plugin },
+    builtins: { sessionData: SessionData, projection: Projection, web: WebServer, google: plugin },
     setup(ctx) {
       // 0.3.0 WebServer routes require an authenticated Peer; the real browser
       // presents the host sign-in cookie. Admit every fixture request.

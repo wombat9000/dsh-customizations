@@ -75,6 +75,13 @@ export async function seedEnvironmentCI(ctx, { prepareFixtureSession, persistSes
 // Test-only observation and explicit fixture-directory action. This endpoint
 // accepts no arbitrary path, command or model request; it exists only in the
 // shared disposable host. Native worktrees and workingDirectory own the effects.
+async function liveAgent(ctx, id) {
+  const live = ctx.agents.get(id)
+  if (live) return live
+  const found = await ctx.get('sessionController')?.agents.resolveAgent(id)
+  return found && 'agent' in found ? found.agent : undefined
+}
+
 function registerWorktreePreferenceFixture(ctx, cwd) {
   let linked
   let startupWorkspace
@@ -112,7 +119,9 @@ function registerWorktreePreferenceFixture(ctx, cwd) {
             res.end()
             return
           }
-          const agent = scope.agents.get('visual-test-environment-live-ci')
+          // DSH 0.3.0 opens a Session read-only; resolve its Agent the way the
+          // session controller does before the first prompt.
+          const agent = await liveAgent(scope, 'visual-test-environment-live-ci')
           if (!agent) {
             res.writeHead(409)
             res.end()
@@ -148,8 +157,8 @@ function registerWorktreePreferenceFixture(ctx, cwd) {
                 status,
                 original: cwd,
                 nativeToolAvailable: agent.ctx.tools
-                  .schemas()
-                  .some((tool) => tool.name === 'create_worktree'),
+                  .getAll(agent)
+                  .some((tool) => tool.name === 'enter_worktree'),
                 guidance:
                   assembly.sections.find(
                     (section) => section.name === 'session-environment:worktree-preference',

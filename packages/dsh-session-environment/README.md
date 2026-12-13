@@ -20,20 +20,20 @@ A local DSH Web bundle that shows the selected session's working directory and c
 - Handles non-repositories and repositories without a first commit explicitly.
 - Bounds each Git probe to 4 seconds and 1 MiB of captured stdout by default.
 
-The host reads DSH's effective working directory for the requested session, including native `working_directory` and `create_worktree` changes. Sessions sharing a checkout show the same Git state. This bundle does not create worktrees or change session directories itself.
+The host reads DSH's effective working directory for the requested session, including native `enter_worktree` and `exit_worktree` changes. Sessions sharing a checkout show the same Git state. This bundle does not create worktrees or change session directories itself.
 
 ## Worktree mode
 
 **Worktree** stays in the composer toolbar beside the permission control, both before the first prompt and while a session is in progress. It does not move to a separate top-row position on the new-session screen. It is a workflow preference, not enforced isolation or a permission grant. Native workspace, preset, model, and permission controls remain unchanged.
 
 - The first default is Off. Your last saved choice becomes the default for new top-level sessions, including new forks. Each session retains its own choice on resume. Existing sessions without a saved choice start Off; loading the plugin does not apply a newer default to them.
-- When On, the agent receives guidance to investigate without creating a worktree, then prefer DSH's supplied `create_worktree` tool before code changes. Creation starts from the selected checkout's current `HEAD`. The native tool enters the worktree; `working_directory` remains the directory owner. A suitable worktree already in use for the task can be reused.
+- When On, the agent receives guidance to investigate without creating a worktree, then prefer DSH's supplied `enter_worktree` tool before code changes. Creation starts from the selected checkout's current `HEAD`. The native tool enters the worktree, and `exit_worktree` returns to the original checkout. A suitable worktree already in use for the task can be reused.
 - Uncommitted and untracked changes stay in the original checkout. If the task depends on them, the guidance asks the agent to clarify before proceeding. Missing native tools, unavailable Git, and failed creation require an explanation and a question before editing the original checkout.
 - Off removes the preference on subsequent prompt assemblies. It does not interrupt a dispatched request, switch directories, merge branches, or delete worktrees. The Environment card continues to show the active path and branch.
 - Non-Git folders and repositories without a first commit cannot enable the preference. A saved On remains visible as inactive when its directory becomes unavailable; you can still save Off. Probe failures are not treated as confirmed non-repositories.
 - The toggle changes only a user-owned preference. Agents cannot silently change it through the service. Delegated agents have no toggle or implicit saved choice; the lead's guidance tells it to pass the chosen directory and preference to delegates.
 
-The `personal-web` recipe selects DSH's shipped **Git Worktrees** bundle, which mounts the native runtime and `create_worktree` tool. Session Environment does not replace them. In another profile, enable **Plugins → Official → Git Worktrees** before enabling the preference. The toggle reports unavailable support rather than promising creation when the native runtime is absent. No retired Worktree coordinator or saved-state migration returns. Apply/restart remains a separate approved deployment step.
+The `personal-web` recipe selects DSH's shipped **Git Worktrees** bundle, which mounts the native runtime and its `enter_worktree` and `exit_worktree` tools. Session Environment does not replace them. In another profile, enable **Plugins → Official → Git Worktrees** before enabling the preference. The toggle reports unavailable support rather than promising creation when the native runtime is absent. No retired Worktree coordinator or saved-state migration returns. Apply/restart remains a separate approved deployment step.
 
 ## Architecture
 

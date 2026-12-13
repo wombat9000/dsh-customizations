@@ -122,7 +122,12 @@ export async function seedGitHubSession(ctx) {
 export async function persistSession(ctx, session) {
   // A prepared Session never starts an agent. Flush its constructor seed;
   // native V4 admission validates step and tool relationships when reopening.
-  await session.data.flush()
+  try {
+    await session.data.flush()
+  } finally {
+    // Release the write handle: the host resumes this Session for its Agent.
+    await session.data.close()
+  }
   // Reopen through storage: validate the durable log, not just the live store.
   const reader = await ctx.sessionPersistence.open(session.id, 'read')
   try {

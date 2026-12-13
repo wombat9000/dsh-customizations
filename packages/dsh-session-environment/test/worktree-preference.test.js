@@ -113,7 +113,7 @@ test('session choices, remembered defaults and resume stay independent without c
   assert.equal((await f.read()).enabled, false)
   assert.equal(f.prefs.guidance('first'), '')
   await f.set(true)
-  assert.match(f.prefs.guidance('first'), /create_worktree/)
+  assert.match(f.prefs.guidance('first'), /enter_worktree/)
   assert.match(f.prefs.guidance('first'), /uncommitted/)
   const fresh = f.create('fresh')
   await f.prefs.initialize(fresh, true)
@@ -376,9 +376,9 @@ test('real serial creation initializes fresh sessions and forks but not resumed 
       assembly.sections.find(
         (section) => section.name === 'session-environment:worktree-preference',
       )?.text ?? ''
-    assert.equal(text.includes('create_worktree'), expected)
+    assert.equal(text.includes('enter_worktree'), expected)
   }
   await prefs.dispose()
   const after = await f.ctx.systemPrompt.assemble({ agent: { id: 'fresh' } })
-  assert.ok(after.sections.every((section) => !section.text.includes('create_worktree')))
+  assert.ok(after.sections.every((section) => !section.text.includes('enter_worktree')))
 })
