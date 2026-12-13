@@ -21,13 +21,15 @@ The [0.2.2-rc.5](MIGRATION-0.2.2-rc.5.md) and earlier handoffs remain unchanged 
 - **Tool registry.** `ToolsService.view(scope)` is gone; tests use `getAll(scope)` and `get(name, scope)`.
 - **Connection and WebServer authentication.** WebServer routes default to `auth: 'required'` and receive the admitted Peer as a third handler argument. Connection mounts only its `/api` prefix route; the browser authenticates with the host sign-in cookie from `dsh-host-authentication-token`. The GitHub, Google auth and Google Drive routes keep their own origin and header checks and now also require that sign-in.
 - **System prompt.** Assemblies carry each section's `order` (and `complete`), and `renderPrompt` trims each section.
+- **Worktree tools.** The Git Worktrees bundle replaced `create_worktree` with `enter_worktree` and `exit_worktree`, and the `working_directory` tool is gone. Worktree mode guidance, the READMEs and a Dispatch eligibility message name the new tools or none.
+- **Opening a Session.** The Web client observes an opened Session read-only and creates its Agent only when the session controller resolves it, for example on the first prompt.
 - **Agent loop.** Interrupting a turn before its step opens returns that turn's input to the head of the next-turn queue.
 
 ## Test support
 
 - `tests/support/detached-session.mjs` builds the detached in-memory Session that tests previously got from `Session.create`.
 - `tests/support/web-request.mjs` admits a request through the real `webserver/authorize` hook and dispatches it to a route with its Peer.
-- The visual-test seeding plugin (`tests/real-ui/session-fixture.mjs`) creates each display history through `sessionData.create` and flushes the Session's own data instead of opening a separate persistence writer. The projection cache now serves checkpoint rows, so cold titles are read from `checkpointRowsForHeader`.
+- The visual-test seeding plugin (`tests/real-ui/session-fixture.mjs`) creates each display history through `sessionData.create` and flushes the Session's own data instead of opening a separate persistence writer. The projection cache now serves checkpoint rows, so cold titles are read from `checkpointRowsForHeader`. Each seed releases its write handle so that the host can resume the Session, and fixtures that need a live Agent resolve it through `sessionController`.
 
 ## Required RPC-owner patch
 
