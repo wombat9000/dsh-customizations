@@ -20,8 +20,8 @@
     "test:visual:update": "playwright test --update-snapshots"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis-plugin-group": "1.2.0",
-    "@deepseek-ai/dsh": "0.3.0-rc.2",
+    "@deepseek-ai/cordis-plugin-group": "1.2.1",
+    "@deepseek-ai/dsh": "0.3.0-rc.3",
     "@playwright/test": "1.62.0",
     "@types/node": "24.10.1",
     "@types/react": "18.3.28",
