@@ -1,16 +1,15 @@
 diff --git a/lib/index.js b/lib/index.js
 --- a/lib/index.js
 +++ b/lib/index.js
-@@ -2,7 +2,7 @@
+@@ -1,6 +1,6 @@
+ import z from "@deepseek-ai/schemastery";
  import { Readable } from "node:stream";
- import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
- import { credentialKey } from "@deepseek-ai/dsh-credentials";
 -import { Service } from "@deepseek-ai/cordis";
 +import { Service, getTraceable } from "@deepseek-ai/cordis";
+ import { brandString } from "@deepseek-ai/dsh-brand";
  import { z as z$1 } from "zod";
- import { createScope } from "@deepseek-ai/dsh-scope";
- //#region lib/types/api-path.js
-@@ -722,7 +722,7 @@
+ import { randomUUID } from "node:crypto";
+@@ -404,7 +404,7 @@
  	}
  	/** Generic channel registry scoped to the Context reading this service. */
  	get rpc() {

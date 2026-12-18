@@ -9,12 +9,26 @@ export const test = base.extend({
       new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
     )
     await context.addCookies([JSON.parse(process.env.DSH_TEST_COOKIE)])
+    await dismissModeNoticeWhenShown(page)
     await page.goto(process.env.DSH_TEST_URL)
     await dismissOnboarding(page, { configuredProvider })
     await use(page)
   },
 })
 export { expect }
+
+// DSH 0.3.0 points first-time users at the composer's mode chip with a notice
+// over the conversation. Close it natively whenever it appears; the browser
+// then remembers the dismissal for the rest of the test.
+export async function dismissModeNoticeWhenShown(page) {
+  const notice = page.getByRole('note', {
+    name: 'You can switch modes before starting the conversation',
+    exact: true,
+  })
+  await page.addLocatorHandler(notice, async () => {
+    await notice.getByRole('button', { name: 'Close', exact: true }).click()
+  })
+}
 
 // The unconfigured-provider dialog returns after a real page reload. Reuse the
 // same native dismissal for startup and persistence journeys; never configure

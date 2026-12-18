@@ -12,12 +12,13 @@ export async function nativeAgents(t, { workingDirectory = false } = {}) {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
   for (const name of [
-    'session',
-    'agent',
+    'session-data-persisted',
     'session-projection',
+    'session-store',
+    'agent',
     'llm',
     'tools',
-    'tool-executor-native',
+    'tool-registry-native',
     'system-prompt',
     'agent-loop',
   ]) {

@@ -1411,7 +1411,13 @@ test('interrupt aborts the active turn and keeps queued and steering input', asy
   assert.equal(result.acknowledged, true)
   assert.equal(active.signal.aborted, true, 'the native active turn is actually aborted')
   await active.release()
-  assert.deepEqual(worker.inbox.nextTurn, [queued])
+  // 0.3.0 returns the interrupted turn's claim for its unopened step to the
+  // next-turn head, ahead of the input that was already queued.
+  assert.deepEqual(
+    worker.inbox.nextTurn.map((message) => message.content[0].text),
+    ['held native turn', 'queued'],
+  )
+  assert.deepEqual(worker.inbox.nextTurn.at(-1), queued)
   assert.deepEqual(worker.inbox.nextStep, [steering])
   const ended = worker.session
     .snapshotEvents()

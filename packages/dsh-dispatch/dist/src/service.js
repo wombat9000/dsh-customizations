@@ -956,7 +956,7 @@ export class DispatchService {
             if (!this.sameCheckout(worker, identity))
                 return {
                     eligible: false,
-                    reason: `The session left its assigned checkout ${worker.worktreePath}. Return it there with working_directory before Dispatch can continue.`,
+                    reason: `The session left its assigned checkout ${worker.worktreePath}. Return the session to that checkout before Dispatch can continue.`,
                 };
             if (!identity.linked || !identity.registered)
                 return {

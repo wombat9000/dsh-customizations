@@ -75,12 +75,16 @@ export async function host(t, fixture, rows, { full = true, selectedDefault, bef
   }
   if (full) {
     ctx.provide('subprocess', { resolveExecutable: forbidden, spawn: forbidden })
+    // Standard's tool-cordis injects the app-level inspector; mounting never calls it.
+    ctx.provide('cordisInspect', { list: forbidden, query: forbidden })
     for (const suffix of [
-      'session',
+      'session-data-persisted',
+      'session-projection',
+      'session-store',
       'agent',
       'system-prompt',
       'tools',
-      'tool-executor-native',
+      'tool-registry-native',
       'commands',
       'goal',
       'skill',
@@ -89,6 +93,7 @@ export async function host(t, fixture, rows, { full = true, selectedDefault, bef
       'shell-env',
       'fs-local',
       'jobs-local',
+      'working-directory',
       'subagent',
       'user-questions',
       'web',
@@ -98,7 +103,8 @@ export async function host(t, fixture, rows, { full = true, selectedDefault, bef
       'tool-subagent/model-selection-settings',
     ]) {
       const module = await installed(`@deepseek-ai/dsh-${suffix}`)
-      await ctx.plugin(module.default ?? module, {}).await()
+      const config = suffix === 'working-directory' ? { defaultDirectory: fixture.directory } : {}
+      await ctx.plugin(module.default ?? module, config).await()
     }
     const { default: SandboxPolicy } = await installed('@deepseek-ai/dsh-sandbox-policy')
     await ctx.plugin(SandboxPolicy, { mode: 'read-only', workspaceRoot: fixture.directory }).await()
@@ -108,9 +114,12 @@ export async function host(t, fixture, rows, { full = true, selectedDefault, bef
     }
     await ctx.plugin(GitHub, {}).await()
   } else {
-    // The 0.2.2 preset registry also injects the Agent registry.
-    const { default: Agents } = await installed('@deepseek-ai/dsh-agent')
-    await ctx.plugin(Agents, {}).await()
+    // The preset registry injects the Agent registry, which 0.3.0 builds on
+    // session projections over session data.
+    for (const suffix of ['session-data-persisted', 'session-projection', 'agent']) {
+      const { default: plugin } = await installed(`@deepseek-ai/dsh-${suffix}`)
+      await ctx.plugin(plugin, {}).await()
+    }
   }
   const tree = new MemoryTree(ctx)
   t.after(async () => {
@@ -123,20 +132,7 @@ export async function host(t, fixture, rows, { full = true, selectedDefault, bef
     config: { default: 'standard', ...(selectedDefault ? { selectedDefault } : {}) },
   }
   // Loader applies volatile selectedDefault and preserves nested !!js expressions.
-  await tree.root.update([
-    { id: 'session-projections', name: '@deepseek-ai/dsh-session-projection' },
-    ...(full
-      ? [
-          {
-            id: 'working-directory',
-            name: '@deepseek-ai/dsh-working-directory',
-            config: { defaultDirectory: fixture.directory },
-          },
-        ]
-      : []),
-    registry,
-    ...rows,
-  ])
+  await tree.root.update([registry, ...rows])
   await tree.await()
   const audit = await auditRows(tree)
   assert.deepEqual(audit.failed, [])

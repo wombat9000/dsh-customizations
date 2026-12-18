@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-tool-youtube",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "description": "Gemini-backed YouTube video tools for DSH",
   "type": "module",
@@ -31,7 +31,7 @@
     "test:integration": "node --test test/profile.integration.test.js"
   },
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "dsh": {
     "bundle": {
@@ -46,19 +46,19 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/dsh-credentials": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-launch-environment": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
-    "@deepseek-ai/schemastery": "3.19.0",
+    "@deepseek-ai/dsh-credentials": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-launch-environment": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.4",
+    "@deepseek-ai/schemastery": "3.20.1",
     "@google/genai": "2.21.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh": "0.2.2-rc.5",
-    "@deepseek-ai/cordis": "4.1.0",
-    "@deepseek-ai/dsh-api-remotes": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-client-connection": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.5",
+    "@deepseek-ai/dsh": "0.3.0-rc.4",
+    "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/dsh-api-remotes": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-connection": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.4",
     "react": "18.3.1"
   },
   "license": "UNLICENSED"

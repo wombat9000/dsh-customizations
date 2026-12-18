@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Context, Service } from '@deepseek-ai/cordis'
-import { HostConnectionService } from '@deepseek-ai/dsh-client-connection'
+import { ConnectionAuthentication, HostConnectionService } from '@deepseek-ai/dsh-client-connection'
 import * as recap from '../dist/src/index.js'
 
 test('real Cordis and host RPC mount recap without Settings or a GUI', async (t) => {
@@ -21,7 +21,10 @@ test('real Cordis and host RPC mount recap without Settings or a GUI', async (t)
   await ctx
     .plugin({
       apply(owner) {
-        new HostConnectionService(owner, [], {})
+        new ConnectionAuthentication(owner)
+        owner.inject(['connection.authentication'], (authenticated) => {
+          new HostConnectionService(authenticated, [])
+        })
       },
     })
     .await()
@@ -56,7 +59,10 @@ test('target RPC core compatibility fix mounts and disposes a traced WebServer s
   await ctx
     .plugin({
       apply(owner) {
-        new HostConnectionService(owner, [], {})
+        new ConnectionAuthentication(owner)
+        owner.inject(['connection.authentication'], (authenticated) => {
+          new HostConnectionService(authenticated, [])
+        })
       },
     })
     .await()

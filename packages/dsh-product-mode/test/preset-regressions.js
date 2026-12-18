@@ -19,7 +19,7 @@ import {
   webRoot,
 } from './fixtures.js'
 
-// Both composition-only bundles obey the same 0.2.2-rc.5 contract.
+// Both composition-only bundles obey the same 0.3.0-rc.4 contract.
 export function presetRegressions({ id, name, skill, marker, resource }) {
   test(`${name}: publication and additive recipe declarations`, async (t) => {
     const f = await fixture(t, id)
@@ -27,7 +27,7 @@ export function presetRegressions({ id, name, skill, marker, resource }) {
     assert.equal(manifest.name, `@local/dsh-${id}`)
     assert.equal(manifest.exports['./package.json'], './package.json')
     assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
-    assert.equal((await json(cli.resolve('@deepseek-ai/dsh/package.json'))).version, '0.2.2-rc.5')
+    assert.equal((await json(cli.resolve('@deepseek-ai/dsh/package.json'))).version, '0.3.0-rc.4')
     assert.equal(manifest.main, undefined)
     assert.equal(manifest.dependencies, undefined)
     assert.equal(manifest.devDependencies, undefined)
@@ -114,9 +114,11 @@ export function presetRegressions({ id, name, skill, marker, resource }) {
     const delegation = normalized.find((row) => row.group && flatten(row.config).includes(ralph))
     delegation.config = delegation.config.filter((row) => row !== ralph)
     assert.deepEqual(normalized, standard)
+    // Standard mounts the read-only tool-cordis since 0.3.0; the Cordis preset's
+    // runtime and worker additions stay out.
     assert.ok(
       !flatten(custom).some((row) =>
-        /@local\/dsh-github|dsh-(tool-cordis|cordis-runtime|workflow-worker-thread)/.test(row.name),
+        /@local\/dsh-github|dsh-(cordis-runtime|workflow-worker-thread)/.test(row.name),
       ),
     )
   })
@@ -135,7 +137,7 @@ export function presetRegressions({ id, name, skill, marker, resource }) {
       const before = await snapshot(f.directory)
       const roster = ctx.get('agentPresets')
       const document = await roster.readDocument(id)
-      assert.match(document.content, /!!js .*createRequire\(root\.baseUrl\)/)
+      assert.match(document.content, /!!js .*createRequire\(baseUrl\)/)
       assert.deepEqual(
         parse(document.content),
         rows.find((row) => row.config.id === id).config.plugins,
@@ -145,7 +147,12 @@ export function presetRegressions({ id, name, skill, marker, resource }) {
       const same = await lease(t, roster, id)
       assert.notEqual(own.key, standard.key)
       assert.equal(same.key, own.key)
-      const names = (key) => [...ctx.get('tools').view(key).visible.keys()].sort()
+      const names = (key) =>
+        ctx
+          .get('tools')
+          .getAll(key)
+          .map((tool) => tool.name)
+          .sort()
       assert.deepEqual(
         names(own.key).filter((name) => name !== 'ralph'),
         names(standard.key),

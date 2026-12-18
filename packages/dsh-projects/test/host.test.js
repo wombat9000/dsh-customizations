@@ -17,7 +17,13 @@ async function mount(t, { connection = true, settings = true } = {}) {
   const ctx = new Context()
   if (connection) ctx.provide('webServer', {})
   t.after(() => ctx.fiber.dispose())
-  for (const name of ['system-prompt', 'tools']) {
+  for (const name of [
+    'session-data-persisted',
+    'session-projection',
+    'system-prompt',
+    'tools',
+    'tool-registry-native',
+  ]) {
     const module = await installed(`@deepseek-ai/dsh-${name}`)
     await ctx.plugin(module.default ?? module, {}).await()
   }

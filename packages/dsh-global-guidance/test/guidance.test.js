@@ -84,13 +84,14 @@ test('published guidance reaches preset and child scopes and follows the real Lo
     for (const [index, assembly] of current.entries()) {
       assert.deepEqual(
         assembly.sections.filter((section) => section.name === sectionName),
-        enabled ? [{ name: sectionName, text: body, interpolate: false }] : [],
+        enabled ? [{ name: sectionName, order: 9050, text: body, interpolate: false }] : [],
       )
       assert.ok(assembly.sections.some((s) => s.name === 'test:unrelated'))
       assert.deepEqual(persona(assembly), persona(initial[index]))
     }
     // Render the real registry's global assembly, not a parallel test renderer.
-    if (enabled) assert.ok(renderPrompt(current[0]).includes(body))
+    // 0.3.0 renders each section trimmed.
+    if (enabled) assert.ok(renderPrompt(current[0]).includes(body.trim()))
   }
   await check(true)
   const entry = tree.resolve(rowId)
@@ -114,7 +115,7 @@ test('published guidance reaches preset and child scopes and follows the real Lo
   })
   await override.await()
   assert.deepEqual((await registry.assemble({ scope: scopeOf(child.ctx) })).sections, [
-    { name: 'test:complete', text: 'Complete child prompt' },
+    { name: 'test:complete', order: 0, complete: true, text: 'Complete child prompt' },
   ])
   await override.dispose()
   await check(true)

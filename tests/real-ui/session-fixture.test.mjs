@@ -20,7 +20,9 @@ const require = createRequire(import.meta.url)
 const cli = createRequire(require.resolve('@deepseek-ai/dsh/package.json'))
 const installed = (name) => import(pathToFileURL(cli.resolve(`@deepseek-ai/${name}`)).href)
 const { Context } = await installed('cordis')
-const { default: Sessions, SESSION_FORMAT_VERSION } = await installed('dsh-session')
+const { SESSION_FORMAT_VERSION } = await installed('dsh-session')
+const { default: Sessions } = await installed('dsh-session-store')
+const { default: SessionData } = await installed('dsh-session-data-persisted')
 const Persistence = await installed('dsh-session-persistence-jsonl')
 const { default: Storage } = await installed('dsh-storage')
 const StorageJson = await installed('dsh-storage-json')
@@ -35,11 +37,31 @@ function fixture(failure) {
   const calls = []
   let events
   const ctx = {
-    sessions: {
-      prepare(id, options) {
-        calls.push('prepare')
+    sessionData: {
+      async create(header, options) {
+        assert.equal(header.id, 'visual-test-history')
+        assert.equal(header.isSeeded, false)
+        calls.push('create')
+        if (failure === 'create') throw Error(failure)
         events = options.seed
-        return { id, header: { id, ...options.meta }, snapshotEvents: () => events }
+        return {
+          header,
+          snapshotEvents: () => events,
+          async flush() {
+            calls.push('flush')
+            if (failure === 'flush') throw Error(failure)
+          },
+          async close() {
+            calls.push('close data')
+          },
+        }
+      },
+    },
+    sessions: {
+      prepare(data, options) {
+        assert.equal(options.mode, 'create')
+        calls.push('prepare')
+        return { id: data.header.id, header: data.header, data, snapshotEvents: () => events }
       },
     },
     sessionProjectionCache: {
@@ -49,24 +71,6 @@ function fixture(failure) {
       },
     },
     sessionPersistence: {
-      async create(header) {
-        assert.equal(header.id, 'visual-test-history')
-        calls.push('create')
-        return {
-          async append(batch) {
-            calls.push('append')
-            assert.equal(batch, events)
-            if (failure === 'append') throw Error(failure)
-          },
-          async flush() {
-            calls.push('flush')
-            if (failure === 'flush') throw Error(failure)
-          },
-          async close() {
-            calls.push('close writer')
-          },
-        }
-      },
       async open(id, access) {
         assert.equal(id, 'visual-test-history')
         assert.equal(access, 'read')
@@ -87,26 +91,25 @@ function fixture(failure) {
   return { ctx, calls }
 }
 
-test('visual seed owns, flushes, closes and reopens its persistence handle without an agent', async () => {
+test('visual seed creates, flushes, releases and reopens its Session data without an agent', async () => {
   const { ctx, calls } = fixture()
   assert.equal(await seedSession(ctx), 'visual-test-history')
   assert.deepEqual(calls, [
-    'prepare',
     'create',
-    'append',
+    'prepare',
     'flush',
-    'close writer',
+    'close data',
     'open reader',
     'read',
     'close reader',
     'write cache',
   ])
 })
-for (const failure of ['append', 'flush', 'read', 'mismatch', 'cache']) {
-  test(`visual seed closes its handle on ${failure} failure`, async () => {
+for (const failure of ['create', 'flush', 'read', 'mismatch', 'cache']) {
+  test(`visual seed releases its data and publishes no cache on ${failure} failure`, async () => {
     const { ctx, calls } = fixture(failure)
     await assert.rejects(seedSession(ctx))
-    assert.ok(calls.includes('close writer'))
+    if (failure !== 'create') assert.ok(calls.includes('close data'))
     if (failure === 'cache') assert.deepEqual(calls.slice(-2), ['close reader', 'write cache'])
     else {
       assert.ok(!calls.includes('write cache'))
@@ -124,13 +127,14 @@ test('all synthetic histories reopen through native V4 persistence without tools
     await ctx.fiber.dispose()
     await rm(directory, { recursive: true, force: true })
   })
-  await ctx.plugin(Sessions).await()
   await ctx.plugin(Persistence, { root: directory, compression: 'none' }).await()
+  await ctx.plugin(SessionData).await()
+  await ctx.plugin(Projections).await()
+  await ctx.plugin(Sessions).await()
   await ctx.plugin(Storage).await()
   await ctx.plugin(StorageJson, { root: join(directory, 'cache') }).await()
   await ctx.plugin(StorageDomain, { backend: 'json' }).await()
-  await ctx.plugin(Projections).await()
-  // DSH 0.2.2 titles inject the Agent registry; no Agent is ever created here.
+  // Session titles inject the Agent registry; no Agent is ever created here.
   await ctx.plugin(Agents).await()
   await ctx.plugin(Titles, { fallbackMaxWords: 5, fallbackMaxBytes: 40, maxTitleBytes: 80 }).await()
   await ctx.plugin(ProjectionCache, { writeEveryEvents: 200, writeIntervalMs: 5000 }).await()
@@ -142,7 +146,7 @@ test('all synthetic histories reopen through native V4 persistence without tools
     githubFieldSessionSeed,
   ]) {
     const fixture = factory(directory)
-    const session = prepareFixtureSession(ctx, fixture.id, fixture.options)
+    const session = await prepareFixtureSession(ctx, fixture.id, fixture.options)
     await persistSession(ctx, session)
     const reader = await ctx.sessionPersistence.open(session.id, 'read')
     try {
@@ -157,15 +161,19 @@ test('all synthetic histories reopen through native V4 persistence without tools
       await reader.close()
     }
     if (factory !== approvalCommandSeed) continue
-    const prior = session.snapshotEvents().length
-    // DSH 0.2.2 prepared Sessions stay read-only until the store announces them.
-    t.after(ctx.sessions.enter(session))
-    ctx.sessions.announce(session)
+    // The seed released its handle; reopen for writing as a resumed Session.
+    const live = ctx.sessions.prepare(await ctx.sessionData.open(session.id, { mode: 'write' }), {
+      mode: 'restore',
+    })
+    const prior = live.snapshotEvents().length
+    // Prepared Sessions stay read-only until the store announces them.
+    t.after(ctx.sessions.enter(live))
+    ctx.sessions.announce(live)
     for (const turn of [2, 3]) {
-      beginCommandTurn(session, turn)
-      endCommandTurn(session, turn)
+      beginCommandTurn(live, turn)
+      endCommandTurn(live, turn)
     }
-    const advertised = session
+    const advertised = live
       .snapshotEvents()
       .filter((event) => event.type === 'assistant/message')
       .flatMap((event) =>
@@ -178,7 +186,7 @@ test('all synthetic histories reopen through native V4 persistence without tools
       advertised.length,
       'each live call has a distinct chat-node identity',
     )
-    const tail = session.snapshotEvents(prior)
+    const tail = live.snapshotEvents(prior)
     assert.equal(tail.filter((event) => event.type === 'tool/call').length, 2)
     assert.equal(
       fixture.options.seed.some((event) => event.type === 'tool/call'),
@@ -193,16 +201,11 @@ test('all synthetic histories reopen through native V4 persistence without tools
       assert.equal(event.data.message.role, 'tool')
       assert.equal(event.data.message.toolCallId, liveCommandCallId(event.data.turn))
     }
-    const writer = await ctx.sessionPersistence.open(session.id, 'write')
+    // The Session's own data holds the write handle and stores the live tail.
+    await live.data.flush()
+    const reopened = await ctx.sessionPersistence.open(live.id, 'read')
     try {
-      await writer.append(tail)
-      await writer.flush()
-    } finally {
-      await writer.close()
-    }
-    const reopened = await ctx.sessionPersistence.open(session.id, 'read')
-    try {
-      assert.deepEqual((await reopened.read()).events, session.snapshotEvents())
+      assert.deepEqual((await reopened.read()).events, live.snapshotEvents())
     } finally {
       await reopened.close()
     }
@@ -211,7 +214,8 @@ test('all synthetic histories reopen through native V4 persistence without tools
   assert.equal(headers.length, 5)
   for (const { header } of headers) {
     assert.equal(
-      ctx.sessionProjectionCache.cachedSnapshot(header)?.values.title,
+      // 0.3.0 serves checkpoint rows; the title projection's state is the text.
+      ctx.sessionProjectionCache.checkpointRowsForHeader(header)?.title?.val,
       basename(header.cwd),
       'cold sidebar titles must be available before any session is activated',
     )

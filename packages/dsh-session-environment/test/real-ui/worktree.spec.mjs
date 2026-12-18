@@ -53,7 +53,7 @@ test('choose Worktree mode before starting, retain it, and follow native directo
       await expect(toggle(app)).toHaveAttribute('aria-checked', 'true')
       const after = await fixture(app)
       expect(after.status.cwd).toBe(before.status.cwd)
-      expect(after.guidance).toContain('create_worktree')
+      expect(after.guidance).toContain('enter_worktree')
       expect(after.guidance).toContain('current HEAD')
       expect(after.guidance).toContain('uncommitted')
       await app.reload()

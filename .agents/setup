@@ -4,7 +4,7 @@ set -euo pipefail
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd -- "$repo_root"
 tools="$HOME/.local/share/dsh-customizations-orb"
-node_version=24.20.0 # Match .github/workflows/tests.yml.
+node_version=24.23.0 # Match .github/workflows/tests.yml.
 case "$(uname -m)" in
   x86_64) arch=x64 ;;
   aarch64) arch=arm64 ;;

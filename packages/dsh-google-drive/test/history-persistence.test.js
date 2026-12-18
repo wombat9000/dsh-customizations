@@ -6,6 +6,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DriveAccessRuntime } from '../dist/src/runtime.js'
+import { detachedSession } from '../../../tests/support/detached-session.mjs'
 
 // Real pinned Session and compressed JSONL persistence; dormant Cordis only.
 // All logs are newly generated fixtures. No GUI, provider, credentials, or private history.
@@ -13,7 +14,6 @@ const require = createRequire(import.meta.url)
 const cli = createRequire(require.resolve('@deepseek-ai/dsh/package.json'))
 const installed = (name) => import(pathToFileURL(cli.resolve(name)).href)
 const { Context } = await installed('@deepseek-ai/cordis')
-const { default: SessionStore, Session } = await installed('@deepseek-ai/dsh-session')
 const JsonlPersistence = await installed('@deepseek-ai/dsh-session-persistence-jsonl')
 const time = Date.UTC(2026, 0, 2, 3, 4, 5)
 const user = {
@@ -32,15 +32,14 @@ const assistant = {
 async function store(t, root) {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore).await()
   await ctx.plugin(JsonlPersistence, { root, compression: 'zstd', packChunks: false }).await()
-  return { ctx, sessions: ctx.get('sessions'), persistence: ctx.get('sessionPersistence') }
+  return { ctx, persistence: ctx.get('sessionPersistence') }
 }
 async function fixture(t, id) {
   const root = await mkdtemp(join(tmpdir(), 'dsh-drive-history-test-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const writer = await store(t, root)
-  const session = writer.sessions.create(id, { meta: { cwd: root, createdAt: time } })
+  const session = detachedSession({ version: 4, id, createdAt: time, cwd: root, isSeeded: false })
   session.append('turn/start', { turn: 1 })
   session.append('user/message', user, { surfaceOp: 'append' })
   return { root, writer, session }
@@ -205,7 +204,7 @@ test('real Drive request, denial, grant, management and revocation reopen withou
     delegationDepth: 0,
   })
   assert.deepEqual(loaded.events, expectedEvents)
-  const reopened = Session.create(loaded.meta.id, loaded.events, loaded.meta)
+  const reopened = detachedSession(loaded.meta, loaded.events)
   assert.deepEqual(reopened.deriveMessages(), [user, assistant])
   const fresh = runtimeFor(t, reopened)
   assert.deepEqual(fresh.runtime.resources(fresh.agent), [])

@@ -167,7 +167,7 @@ test('repo guidance tracks source pins, script prerequisites, CI distinction, an
     '--offline --frozen-lockfile --ignore-scripts',
     'do not fall back online automatically',
     'cache completeness',
-    'Node.js 24.20.0',
+    'Node.js 24.23.0',
     'does not change CI',
   ]) {
     assert.ok(skill.toLowerCase().includes(phrase.toLowerCase()), `missing ${phrase}`)
@@ -194,11 +194,11 @@ test('release-age configuration and guidance retain review and approval boundari
     // DSH packages at the target, plus exact upstream runtime versions published with it.
     assert.match(
       exclusion,
-      /^  - '(?:@deepseek-ai\/dsh[^']*@0\.2\.2-rc\.5|@deepseek-ai\/(?:cordis(?:-plugin-[a-z]+)?|cosmokit|schemastery)@\d+\.\d+\.\d+|@earendil-works\/pi-[a-z]+@\d+\.\d+\.\d+)'$/,
+      /^  - '(?:@deepseek-ai\/dsh[^']*@0\.3\.0-rc\.4|@deepseek-ai\/(?:cordis(?:-plugin-[a-z]+)?|cosmokit|schemastery)@\d+\.\d+\.\d+|@earendil-works\/pi-[a-z]+@\d+\.\d+\.\d+)'$/,
     )
   }
   assert.match(workspace, /^patchedDependencies:/m)
-  assert.ok(workspace.includes('patches/dsh-client-connection-0.2.2-rc.5-rpc-owner.patch'))
+  assert.ok(workspace.includes('patches/dsh-client-connection-0.3.0-rc.4-rpc-owner.patch'))
   const skill = await text(skillPath)
   assert.ok(skill.includes('minimumReleaseAge: 5760'))
   assert.ok(skill.includes('4 days in minutes'))

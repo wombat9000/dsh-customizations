@@ -14,25 +14,36 @@ import { githubFieldSessionSeed, githubFieldWorkspaceName } from './github-field
 import { basename, join } from 'node:path'
 import { registerReplyFixture } from './suggest-replies-fixture.mjs'
 
-export const inject = ['sessions', 'sessionPersistence', 'sessionProjectionCache', 'sessionTitle']
+export const inject = [
+  'sessions',
+  'sessionData',
+  'sessionPersistence',
+  'sessionProjectionCache',
+  'sessionTitle',
+]
 
-export function prepareFixtureSession(ctx, id, options) {
+export async function prepareFixtureSession(ctx, id, options) {
   // The target sidebar uses durable titles, not the catalog's cwd fallback.
   // Preserve deterministic fixture times and never invoke a title provider.
   const seed = options.seed
   assert.ok(seed.length > 0, 'display fixtures require a nonempty seeded history')
-  return ctx.sessions.prepare(id, {
-    ...options,
-    seed: [
-      ...seed,
-      {
-        seq: seed.length,
-        time: seed.at(-1).time,
-        type: 'session/title',
-        data: { title: basename(options.meta.cwd), messageSeqs: [], source: { kind: 'user' } },
-      },
-    ],
-  })
+  // DSH 0.3.0 Sessions wrap data the `sessionData` service creates in storage.
+  // A display history is not a fork: its header stays unseeded.
+  const data = await ctx.sessionData.create(
+    { version: 4, id, isSeeded: false, ...options.meta },
+    {
+      seed: [
+        ...seed,
+        {
+          seq: seed.length,
+          time: seed.at(-1).time,
+          type: 'session/title',
+          data: { title: basename(options.meta.cwd), messageSeqs: [], source: { kind: 'user' } },
+        },
+      ],
+    },
+  )
+  return ctx.sessions.prepare(data, { mode: 'create' })
 }
 export async function apply(ctx) {
   registerGlobalGuidanceFixture(ctx)
@@ -41,17 +52,17 @@ export async function apply(ctx) {
   const commandCwd = join(process.cwd(), '..', commandWorkspace)
   await mkdir(commandCwd, { recursive: true })
   const command = approvalCommandSeed(commandCwd)
-  await persistSession(ctx, prepareFixtureSession(ctx, command.id, command.options))
+  await persistSession(ctx, await prepareFixtureSession(ctx, command.id, command.options))
   const id = await seedSession(ctx)
   await seedGitHubSession(ctx)
   const itemsCwd = join(process.cwd(), '..', githubItemsWorkspace)
   await mkdir(itemsCwd, { recursive: true })
   const items = githubItemsSeed(itemsCwd)
-  await persistSession(ctx, prepareFixtureSession(ctx, items.id, items.options))
+  await persistSession(ctx, await prepareFixtureSession(ctx, items.id, items.options))
   const fieldCwd = join(process.cwd(), '..', githubFieldWorkspaceName)
   await mkdir(fieldCwd, { recursive: true })
   const field = githubFieldSessionSeed(fieldCwd)
-  await persistSession(ctx, prepareFixtureSession(ctx, field.id, field.options))
+  await persistSession(ctx, await prepareFixtureSession(ctx, field.id, field.options))
   await seedEnvironmentCI(ctx, { prepareFixtureSession, persistSession })
   // The Web listener can become ready before async plugins finish applying.
   await writeFile(join(process.cwd(), '.visual-fixture-ready'), id)
@@ -59,7 +70,7 @@ export async function apply(ctx) {
 
 export async function seedSession(ctx) {
   const time = Date.UTC(2026, 0, 2, 3, 4, 5)
-  const session = prepareFixtureSession(ctx, 'visual-test-history', {
+  const session = await prepareFixtureSession(ctx, 'visual-test-history', {
     meta: { cwd: process.cwd(), createdAt: time },
     seed: [
       { seq: 0, time, type: 'turn/start', data: { turn: 1 } },
@@ -105,20 +116,19 @@ export async function seedGitHubSession(ctx) {
   const cwd = join(process.cwd(), '..', githubWorkspaceName)
   await mkdir(cwd, { recursive: true })
   const fixture = githubSessionSeed(cwd)
-  return persistSession(ctx, prepareFixtureSession(ctx, fixture.id, fixture.options))
+  return persistSession(ctx, await prepareFixtureSession(ctx, fixture.id, fixture.options))
 }
 
 export async function persistSession(ctx, session) {
-  // A detached Session never starts an agent. Persist constructor seeds explicitly;
+  // A prepared Session never starts an agent. Flush its constructor seed;
   // native V4 admission validates step and tool relationships when reopening.
-  const handle = await ctx.sessionPersistence.create(session.header)
   try {
-    await handle.append(session.snapshotEvents())
-    await handle.flush()
+    await session.data.flush()
   } finally {
-    await handle.close()
+    // Release the write handle: the host resumes this Session for its Agent.
+    await session.data.close()
   }
-  // Reopen after releasing ownership: validate storage, not just the live store.
+  // Reopen through storage: validate the durable log, not just the live store.
   const reader = await ctx.sessionPersistence.open(session.id, 'read')
   try {
     assert.deepEqual((await reader.read()).events, session.snapshotEvents())

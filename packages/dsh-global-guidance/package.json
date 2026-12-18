@@ -1,8 +1,8 @@
 {
   "name": "@local/dsh-global-guidance",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "private": true,
-  "description": "Independently toggleable global guidance themes for DSH 0.2.2-rc.5",
+  "description": "Independently toggleable global guidance themes for DSH 0.3.0-rc.4",
   "type": "module",
   "exports": {
     "./visual-evidence": "./dist/src/visual-evidence.js",
@@ -23,7 +23,7 @@
     "test": "node --test test/*.test.js"
   },
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "dsh": {
     "bundle": {
@@ -31,7 +31,7 @@
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh": "0.2.2-rc.5"
+    "@deepseek-ai/dsh": "0.3.0-rc.4"
   },
   "license": "UNLICENSED"
 }

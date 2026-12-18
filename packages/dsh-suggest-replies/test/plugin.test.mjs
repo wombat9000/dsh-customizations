@@ -16,7 +16,13 @@ const { Context } = await installed('@deepseek-ai/cordis')
 test('tool runs through the real registry with bounded results and plugin-owned lifetime', async (t) => {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  for (const name of ['system-prompt', 'tools', 'tool-executor-native']) {
+  for (const name of [
+    'session-data-persisted',
+    'session-projection',
+    'system-prompt',
+    'tools',
+    'tool-registry-native',
+  ]) {
     const module = await installed(`@deepseek-ai/dsh-${name}`)
     await ctx.plugin(module.default ?? module).await()
   }

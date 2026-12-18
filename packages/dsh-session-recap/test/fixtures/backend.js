@@ -7,19 +7,22 @@ import { Readable, Writable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
 import * as recap from '../../dist/src/index.js'
 import { profileFixture } from '../../../dsh-google-auth/test/profile-fixture.js'
+import { dispatch } from '../../../../tests/support/web-request.mjs'
 
 // Match the Steward fixture: resolve only through the repository's pinned CLI.
 const require = createRequire(import.meta.url)
 const cli = createRequire(require.resolve('@deepseek-ai/dsh/package.json'))
 const installed = (name) => {
   const manifest = require(cli.resolve(`@deepseek-ai/${name}/package.json`))
-  assert.equal(manifest.version, name === 'cordis' ? '4.1.0' : '0.2.2-rc.5')
+  assert.equal(manifest.version, name === 'cordis' ? '4.2.1' : '0.3.0-rc.4')
   return import(pathToFileURL(cli.resolve(`@deepseek-ai/${name}`)).href)
 }
 const { Service } = await installed('cordis')
-const { HostConnectionService } = await installed('dsh-client-connection')
+const { ConnectionAuthentication, HostConnectionService } = await installed('dsh-client-connection')
 const profiles = new Map()
-const { default: SessionStore } = await installed('dsh-session')
+const { default: SessionStore } = await installed('dsh-session-store')
+const { default: SessionData } = await installed('dsh-session-data-persisted')
+const { default: SessionProjections } = await installed('dsh-session-projection')
 const JsonlSessionPersistence = await installed('dsh-session-persistence-jsonl')
 const { SessionPersistence } = await installed('dsh-session-persistence')
 export const version = require(cli.resolve('@deepseek-ai/dsh/package.json')).version
@@ -117,6 +120,8 @@ export async function backend(t, directory, llm = model()) {
   }
   const setup = (owner) => {
     owner.plugin(DormantWebServer)
+    owner.plugin(SessionData)
+    owner.plugin(SessionProjections)
     owner.plugin(SessionStore)
     owner.plugin(JsonlSessionPersistence, {
       root: join(directory, 'sessions'),
@@ -126,10 +131,14 @@ export async function backend(t, directory, llm = model()) {
     // Authentication is a fixed capability; this fixture does not test login.
     owner.plugin({
       apply(connectionOwner) {
-        new HostConnectionService(connectionOwner, [], {
-          isAuthenticated: (req) => req.headers.authorization === 'fixture',
-          // No API-only Peers: unauthenticated requests stay rejected.
-          authenticateApi: () => undefined,
+        new ConnectionAuthentication(connectionOwner)
+        connectionOwner.inject(['connection.authentication'], (authenticated) => {
+          const connection = new HostConnectionService(authenticated, [])
+          // No API-only Peers: only the fixture credential reaches the browser Peer.
+          authenticated['connection.authentication'].register({
+            authenticate: (request) =>
+              request.headers.authorization === 'fixture' ? connection.browserPeer : undefined,
+          })
         })
       },
     })
@@ -186,7 +195,7 @@ export async function backend(t, directory, llm = model()) {
     res.writeHead = (status) => {
       res.status = status
     }
-    await route.handler(req, res)
+    await dispatch(ctx, route, req, res)
     const text = Buffer.concat(chunks).toString()
     if (res.status !== 200) return { status: res.status, text }
     const envelope = JSON.parse(text)
@@ -199,25 +208,23 @@ export async function backend(t, directory, llm = model()) {
     assert.equal(response.status, 200)
     return response.result
   }
-  async function createSession(id = 'recap-session') {
-    const session = ctx.sessions.create(id)
-    await ctx.sessionPersistence.create(session.header)
+  // The dormant fixture owns the create/open transaction normally owned by AgentLoop:
+  // DSH 0.3.0 Session data stores through the mounted persistence backend itself.
+  function publish(data, mode) {
+    const session = ctx.sessions.prepare(data, { mode })
+    ctx.sessions.enter(session)
+    ctx.sessions.announce(session)
     return session
+  }
+  async function createSession(id = 'recap-session') {
+    return publish(await ctx.sessionData.create(id, {}), 'create')
   }
   async function restoreSession(id = 'recap-session') {
-    const handle = await ctx.sessionPersistence.open(id, 'write')
-    const stored = await handle.read()
-    const session = ctx.sessions.create(id, {
-      seed: stored.events,
-      meta: handle.header,
-      eventState: stored.eventState,
-      inheritedEventCount: handle.inheritedEventCount,
-    })
-    // The dormant fixture owns the load transaction normally owned by AgentLoop.
-    // Session adds its real end-seed marker before publication; persist that tail.
-    await handle.append(session.snapshotEvents(stored.events.length))
+    const session = publish(await ctx.sessionData.open(id, { mode: 'write' }), 'restore')
+    await session.data.flush()
     return session
   }
+
   return {
     ctx,
     routes,

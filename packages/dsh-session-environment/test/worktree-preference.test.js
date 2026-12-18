@@ -4,7 +4,6 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { Session } from '@deepseek-ai/dsh-session'
 import { Context } from '@deepseek-ai/cordis'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
@@ -15,12 +14,16 @@ import {
 } from '../lib/types/worktree-preference.js'
 import { readSessionEnvironment, resolveConfig } from '../lib/index.js'
 import { probeCheckout } from '../lib/types/ci-host.js'
+import { detachedSession } from '../../../tests/support/detached-session.mjs'
 
 const require = createRequire(import.meta.url)
 const launcherRequire = createRequire(require.resolve('@deepseek-ai/dsh/package.json'))
-const { default: SystemPrompt } = await import(
-  pathToFileURL(launcherRequire.resolve('@deepseek-ai/dsh-system-prompt')).href
-)
+const launched = async (name) =>
+  (await import(pathToFileURL(launcherRequire.resolve(name)).href)).default
+// 0.3.0 SystemPrompt reads session projections over the session data service.
+const SessionData = await launched('@deepseek-ai/dsh-session-data-persisted')
+const SessionProjections = await launched('@deepseek-ai/dsh-session-projection')
+const SystemPrompt = await launched('@deepseek-ai/dsh-system-prompt')
 const signal = () => new AbortController().signal
 function gate() {
   let resolve
@@ -56,7 +59,7 @@ function fixture(t) {
     },
   }
   const create = (id, meta = {}) => {
-    const session = Session.create(id, [], {
+    const session = detachedSession({
       id,
       version: 4,
       createdAt: 1,
@@ -110,7 +113,7 @@ test('session choices, remembered defaults and resume stay independent without c
   assert.equal((await f.read()).enabled, false)
   assert.equal(f.prefs.guidance('first'), '')
   await f.set(true)
-  assert.match(f.prefs.guidance('first'), /create_worktree/)
+  assert.match(f.prefs.guidance('first'), /enter_worktree/)
   assert.match(f.prefs.guidance('first'), /uncommitted/)
   const fresh = f.create('fresh')
   await f.prefs.initialize(fresh, true)
@@ -301,22 +304,18 @@ test('Environment and CI sample the effective native cwd, not the immutable orig
 async function mounted(t, failure = false) {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  await ctx.plugin(SystemPrompt, {}).await()
+  for (const plugin of [SessionData, SessionProjections, SystemPrompt])
+    await ctx.plugin(plugin, {}).await()
   const sessions = new Map()
   const make = (id, meta = {}) => {
-    const session = Session.create(
+    const session = detachedSession({
+      version: 4,
       id,
-      [],
-      {
-        version: 4,
-        id,
-        createdAt: 1,
-        cwd: '/repo',
-        isSeeded: false,
-        ...meta,
-      },
-      0,
-    )
+      createdAt: 1,
+      cwd: '/repo',
+      isSeeded: false,
+      ...meta,
+    })
     sessions.set(id, session)
     return session
   }
@@ -377,9 +376,9 @@ test('real serial creation initializes fresh sessions and forks but not resumed 
       assembly.sections.find(
         (section) => section.name === 'session-environment:worktree-preference',
       )?.text ?? ''
-    assert.equal(text.includes('create_worktree'), expected)
+    assert.equal(text.includes('enter_worktree'), expected)
   }
   await prefs.dispose()
   const after = await f.ctx.systemPrompt.assemble({ agent: { id: 'fresh' } })
-  assert.ok(after.sections.every((section) => !section.text.includes('create_worktree')))
+  assert.ok(after.sections.every((section) => !section.text.includes('enter_worktree')))
 })

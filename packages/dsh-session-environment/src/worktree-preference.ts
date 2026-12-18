@@ -34,7 +34,7 @@ const domainSpec = {
 export const WORKTREE_GUIDANCE = `# Worktree preference
 
 Worktree mode is on for this session. This is workflow guidance, not enforced isolation or a permission grant.
-For read-only investigation, planning, and review, stay in the current checkout. Before making code changes, prefer an isolated Git worktree created with DSH's create_worktree tool, from the selected checkout's current HEAD. That tool also changes this session's working directory; use working_directory to inspect or deliberately change it, rather than shell-based worktree setup.
+For read-only investigation, planning, and review, stay in the current checkout. Before making code changes, prefer an isolated Git worktree created with DSH's enter_worktree tool, from the selected checkout's current HEAD. That tool also changes this session's working directory, and exit_worktree returns to the original checkout; use them rather than shell-based worktree setup.
 Reuse a suitable worktree already in use for this task; do not create a worktree on every turn or nest worktrees unnecessarily. Tell delegated agents the chosen directory and this preference.
 Existing uncommitted and untracked changes stay in the original checkout. If the task depends on them, ask how to proceed; do not copy, stash, reset, or discard them automatically.
 If Git, a first commit, or the native worktree tools are unavailable, or worktree creation fails, explain the problem and ask before editing the original checkout. Failed setup can leave artifacts; inspect before retrying.
@@ -186,7 +186,7 @@ inside=$(git -c core.fsmonitor=false rev-parse --is-inside-work-tree 2>/dev/null
 git -c core.fsmonitor=false rev-parse --verify 'HEAD^{commit}' >/dev/null 2>&1 || { printf 'no-head'; exit 0; }
 printf 'ready'`
 
-// Narrow consumed adapters for the inspected DSH 0.2.2-rc.5 services/events.
+// Narrow consumed adapters for the inspected DSH 0.3.0-rc.4 services/events.
 // This package has no direct runtime imports from the agent or prompt packages;
 // the disposable-shell journey verifies these registrations against real DSH.
 interface PromptRegistry {

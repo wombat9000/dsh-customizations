@@ -82,9 +82,9 @@ test('Fast choices persist and Codex reconnect remains available with the Fast i
     await expect(
       picker.getByRole('menuitem', { name: 'Model GPT-6 Sol', exact: true }),
     ).toBeVisible()
-    await expect(
-      picker.getByRole('menuitem', { name: 'Effort Default', exact: true }),
-    ).toBeVisible()
+    // pi-ai 1.9 declares this model's default effort, so the native row names
+    // it instead of the provider-default label.
+    await expect(picker.getByRole('menuitem', { name: 'Effort Off', exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
     await setTheme(page, 'light')
     await page.screenshot({ path: testInfo.outputPath('fast-off.png') })

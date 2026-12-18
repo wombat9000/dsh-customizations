@@ -4,7 +4,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { HostConnectionService } from '@deepseek-ai/dsh-client-connection'
+import { ConnectionAuthentication, HostConnectionService } from '@deepseek-ai/dsh-client-connection'
 import { installed } from '../../dsh-google-auth/test/profile-fixture.js'
 import { mountCodexFast } from '../dist/src/fast/runtime.js'
 import * as plugin from '../dist/src/fast/index.js'
@@ -66,7 +66,10 @@ test('real Cordis mount, Connection lifetime and JSON domain survive plugin unlo
   await ctx
     .plugin({
       apply(owner) {
-        new HostConnectionService(owner, [], {})
+        new ConnectionAuthentication(owner)
+        owner.inject(['connection.authentication'], (authenticated) => {
+          new HostConnectionService(authenticated, [])
+        })
       },
     })
     .await()

@@ -41,6 +41,7 @@ test('Drive adds no preset and personal-web preserves shipped and custom declara
     .filter((row) => row.name === '@deepseek-ai/dsh-agent-preset')
     .map((row) => row.config.id)
   assert.deepEqual(ids.sort(), [
+    'chat',
     'cordis',
     'dispatch',
     'dispatch-worker',

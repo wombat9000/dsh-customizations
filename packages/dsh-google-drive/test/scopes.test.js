@@ -11,15 +11,21 @@ const cli = createRequire(require.resolve('@deepseek-ai/dsh/package.json'))
 const installed = (name) => import(pathToFileURL(cli.resolve(name)).href)
 const { Context } = await installed('@deepseek-ai/cordis')
 const { createScope, bindScopeParent, scopeParentOf } = await installed('@deepseek-ai/dsh-scope')
+const { default: SessionData } = await installed('@deepseek-ai/dsh-session-data-persisted')
+const { default: SessionProjections } = await installed('@deepseek-ai/dsh-session-projection')
 const { default: SystemPrompt } = await installed('@deepseek-ai/dsh-system-prompt')
+const ToolRegistry = await installed('@deepseek-ai/dsh-tool-registry-native')
 const { default: Tools } = await installed('@deepseek-ai/dsh-tools')
 const { default: Skills } = await installed('@deepseek-ai/dsh-skill')
 
 async function fixture(t) {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
+  await ctx.plugin(SessionData).await()
+  await ctx.plugin(SessionProjections).await()
   await ctx.plugin(SystemPrompt).await()
   await ctx.plugin(Tools).await()
+  await ctx.plugin(ToolRegistry).await()
   await ctx.plugin(Skills).await()
   const roots = new Set()
   const allowed = new Set()
@@ -96,7 +102,11 @@ async function fixture(t) {
   const child = agent('child', false)
   const registry = ctx.get('tools')
   const skills = ctx.get('skills')
-  const names = (key) => [...registry.view(key).visible.keys()].sort()
+  const names = (key) =>
+    registry
+      .getAll(key)
+      .map((tool) => tool.name)
+      .sort()
   const skillNames = async (key) =>
     (await skills.snapshot({ scope: key })).skills.map((skill) => skill.name)
   const change = (owner, grant) => {
@@ -105,17 +115,14 @@ async function fixture(t) {
     for (const observer of observers.get(owner) ?? []) observer()
   }
   const prepare = (owner) =>
-    registry
-      .view(owner)
-      .visible.get('request_drive_access')
-      .execute(
-        { reason: 'Read synthetic notes' },
-        {
-          agent: owner,
-          callId: `request-${owner.session.id}`,
-          signal: new AbortController().signal,
-        },
-      )
+    registry.get('request_drive_access', owner).execute(
+      { reason: 'Read synthetic notes' },
+      {
+        agent: owner,
+        callId: `request-${owner.session.id}`,
+        signal: new AbortController().signal,
+      },
+    )
   const changeEdit = (owner, grant) => {
     if (grant) editable.add(owner)
     else editable.delete(owner)
@@ -166,7 +173,7 @@ test('OFF revokes all groups and old executors stay invalid after re-enable', as
   f.set(owner, true)
   f.change(owner, true)
   f.changeEdit(owner, true)
-  const tools = [...f.registry.view(owner).visible.values()]
+  const tools = [...f.registry.getAll(owner)]
   assert.equal(tools.length, 7)
   f.set(owner, false)
   assert.deepEqual(f.names(owner), [])
@@ -213,7 +220,7 @@ test('real registry views and skill snapshots isolate granted roots sharing one 
   await f.prepare(f.a.value)
   await f.prepare(f.b.value)
   assert.throws(() => f.set(f.child.value, true), /not live/)
-  const cached = f.registry.view(f.a.value).visible.get('request_drive_access')
+  const cached = f.registry.get('request_drive_access', f.a.value)
   assert.throws(() => cached.execute({ reason: 'Read' }, { agent: f.b.value }), /disabled/)
   const expected = [
     'google_drive_list_files',
@@ -253,8 +260,7 @@ test('edit-only and mixed grants remain exact-root scoped through independent re
   const owner = f.a.value
   f.set(owner, true)
   await f.registry
-    .view(owner)
-    .visible.get('request_sheets_edit_access')
+    .get('request_sheets_edit_access', owner)
     .execute({ reason: 'Edit budget' }, { agent: owner, callId: 'edit' })
   f.changeEdit(owner, true)
   const editOnly = [
