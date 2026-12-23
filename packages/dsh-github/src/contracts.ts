@@ -1,4 +1,4 @@
-// Consumed managed subprocess surface, matching DSH 0.3.0-rc.4's spawn,
+// Consumed managed subprocess surface, matching DSH 0.3.0-rc.5's spawn,
 // collected output, and range-quiescence contracts. No provider internals escape.
 export interface GitHubReadOptions {
   signal?: AbortSignal | undefined

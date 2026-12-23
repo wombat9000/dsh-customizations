@@ -9,7 +9,7 @@ import { Repositories } from '../dist/src/repositories.js'
 import { managedWorld } from '../dist/src/world.js'
 import { detachedSession } from '../../../tests/support/detached-session.mjs'
 
-// Primary boundary for Dispatch's Git execution: the real DSH 0.3.0-rc.4 local
+// Primary boundary for Dispatch's Git execution: the real DSH 0.3.0-rc.5 local
 // subprocess and filesystem providers and sandbox policy, with a recording
 // sandbox provider. No Host child_process or filesystem call is made by Dispatch.
 

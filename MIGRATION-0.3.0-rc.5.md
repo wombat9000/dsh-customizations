@@ -1,19 +1,20 @@
-# DSH 0.3.0-rc.4 migration handoff
+# DSH 0.3.0-rc.5 migration handoff
 
-This repository targets **DSH `0.3.0-rc.4` only**. Upgrade the runtime and plugin graph together. This handoff does not authorize profile application, deployment, restart, or retained-state conversion.
+This repository targets **DSH `0.3.0-rc.5` only**. Upgrade the runtime and plugin graph together. This handoff does not authorize profile application, deployment, restart, or retained-state conversion.
 
-The official target is the `dsh-v0.3.0-rc.4` tag of [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness/tags), commit `22a53e17f6b4c38096bfa655da76c46f2f9887b3`.
+The official target is the `dsh-v0.3.0-rc.5` tag of [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness/tags), commit `42235f1263a2e7bd2e07617d27f498dcbb77a261`.
 
-The [0.2.2-rc.5](MIGRATION-0.2.2-rc.5.md) and earlier handoffs remain unchanged historical records. This PR first targeted `0.3.0-rc.1` and moved through `0.3.0-rc.2` and `0.3.0-rc.3` to `0.3.0-rc.4` before merging, so no separate rc.1, rc.2 or rc.3 handoff exists.
+The [0.2.2-rc.5](MIGRATION-0.2.2-rc.5.md) and earlier handoffs remain unchanged historical records. This PR first targeted `0.3.0-rc.1` and moved through `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4` to `0.3.0-rc.5` before merging, so no separate rc.1 to rc.4 handoff exists.
 
 ## Migration scope
 
-- All bundles, the plugin template and the root development graph pin DSH `0.3.0-rc.4` exactly, including the `@deepseek-ai/dsh` runtime-admission peer. Each bundle receives a patch-version increment.
+- All bundles, the plugin template and the root development graph pin DSH `0.3.0-rc.5` exactly, including the `@deepseek-ai/dsh` runtime-admission peer. Each bundle receives a patch-version increment.
 - Cordis moves to `4.2.1`, Schemastery to `3.20.1`, `cordis-plugin-group` to `1.2.1` and pi-ai to `1.9.0`, matching the target's own pins.
 - DSH 0.3.0 requires Node `^24.22.3 || >=26.13.1`. Every `engines.node` range follows it, and CI, `.agents/setup`, the README and the repository-setup skill move to Node `24.23.0`.
 
 ## Upstream changes the bundles follow
 
+- **rc.4 to rc.5.** rc.5 lets PowerShell accept an omitted description at execution and keeps a shell result moved to a background job generic in the tool card. No bundle depends on either.
 - **rc.3 to rc.4.** rc.4 only backports optional Bash runtime descriptions and the matching terminal card change. No bundle depends on either.
 - **rc.2 to rc.3.** rc.3 ships vendor patch releases (Cordis `4.2.1`, Cosmokit `1.10.1`, Schemastery `3.20.1`, loader, include and group `1.2.1`, timer `1.3.1`), enables Computer use by default, limits the upstream Chat preset to web search and fetch, and adds an optional blocking timeout to user questions. No bundle referenced Computer use or the Chat preset's tools.
 - **rc.1 to rc.2.** rc.2 moves the Computer use packages out of experimental and stops publishing `@deepseek-ai/dsh-cua-bundle`, which leaves the release-age exceptions. No bundle referenced Computer use. The other rc.2 changes are fixes (agent-loop legacy agents config, session panel folding, LLM listing logs) that no bundle API depends on.
@@ -37,15 +38,15 @@ The [0.2.2-rc.5](MIGRATION-0.2.2-rc.5.md) and earlier handoffs remain unchanged 
 
 ## Required RPC-owner patch
 
-The published `@deepseek-ai/dsh-client-connection@0.3.0-rc.4` artifact still reads `const owner = this.ctx` in its `rpc` getter. The [target-version RPC-owner patch](patches/dsh-client-connection-0.3.0-rc.4-rpc-owner.patch) is regenerated for the new build layout: it imports `getTraceable` alongside `Service` and resolves the owner with `getTraceable(this.ctx, this.ctx)`. The new `fetch` getter is left unpatched because no bundle uses it.
+The published `@deepseek-ai/dsh-client-connection@0.3.0-rc.5` artifact still reads `const owner = this.ctx` in its `rpc` getter. The [target-version RPC-owner patch](patches/dsh-client-connection-0.3.0-rc.5-rpc-owner.patch) is regenerated for the new build layout: it imports `getTraceable` alongside `Service` and resolves the owner with `getTraceable(this.ctx, this.ctx)`. The new `fetch` getter is left unpatched because no bundle uses it.
 
 ## Release-age exceptions
 
-The global `minimumReleaseAge: 5760` stays. The exact-version exception list covers every locked package younger than the policy at the target, the DSH packages, the Cordis family, Cosmokit `1.10.1` and Schemastery `3.20.1`. pi-ai, pi-schema and pi-telemetry `1.9.0` have aged past the policy and need no exception.
+The global `minimumReleaseAge: 5760` stays. The exact-version exception list covers every locked package younger than the policy at the target, which is now only the DSH packages. The Cordis family, Cosmokit, Schemastery and pi-ai, pi-schema and pi-telemetry have aged past the policy and need no exception.
 
 ## Codex Fast bridge
 
-`@deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.4` keeps `current()`, `modelOf()`, `streamWithSnapshot()` and the runtime `adapters` map, and pi-ai `1.9.0` keeps the Codex `onPayload` and `service_tier` contract. The bridge therefore accepts the rc.4 adapter version with pi-ai `1.9.0` exactly, with no hook changes.
+`@deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.5` keeps `current()`, `modelOf()`, `streamWithSnapshot()` and the runtime `adapters` map, and pi-ai `1.9.0` keeps the Codex `onPayload` and `service_tier` contract. The bridge therefore accepts the rc.5 adapter version with pi-ai `1.9.0` exactly, with no hook changes.
 
 ## Host operator acceptance sequence
 
