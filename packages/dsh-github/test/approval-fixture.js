@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
+import { detachedSession } from '../../../tests/support/detached-session.mjs'
 
 // Use the root's exact-pinned DSH graph, with a detached in-memory Session.
 // No Session store, AgentLoop, CLI process, real credentials, or network exists.
@@ -7,7 +8,6 @@ const require = createRequire(import.meta.url)
 const cli = createRequire(require.resolve('@deepseek-ai/dsh/package.json'))
 const installed = (name) => import(pathToFileURL(cli.resolve(name)).href)
 const { Context } = await installed('@deepseek-ai/cordis')
-const { Session } = await installed('@deepseek-ai/dsh-session')
 
 export async function approvalHost(
   t,
@@ -16,15 +16,17 @@ export async function approvalHost(
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
   for (const name of [
+    'session-data-persisted',
+    'session-projection',
     'system-prompt',
     'tools',
-    'tool-executor-native',
-    ...(approval ? ['session-projection', 'user-approval'] : []),
+    'tool-registry-native',
+    ...(approval ? ['user-approval'] : []),
   ]) {
     const module = await installed(`@deepseek-ai/dsh-${name}`)
     await ctx.plugin(module.default ?? module, name === 'user-approval' ? { policy } : {}).await()
   }
-  const callerSession = Session.create('github-write-fixture', undefined, {
+  const callerSession = detachedSession({
     version: 4,
     id: 'github-write-fixture',
     createdAt: 0,

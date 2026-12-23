@@ -89,10 +89,16 @@ test('read definitions forward only the calling workspace and cancellation', asy
 })
 
 test('real pinned DSH registry exposes host tools across preset/session scopes and disposes them', async (t) => {
-  assert.equal(require(cli.resolve('@deepseek-ai/dsh/package.json')).version, '0.2.2-rc.5')
+  assert.equal(require(cli.resolve('@deepseek-ai/dsh/package.json')).version, '0.3.0-rc.5')
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  for (const name of ['system-prompt', 'tools']) {
+  for (const name of [
+    'session-data-persisted',
+    'session-projection',
+    'system-prompt',
+    'tools',
+    'tool-registry-native',
+  ]) {
     const module = await installed(`@deepseek-ai/dsh-${name}`)
     await ctx.plugin(module.default ?? module, {}).await()
   }
@@ -134,8 +140,14 @@ test('real pinned DSH registry exposes host tools across preset/session scopes a
   createScope(ctx, a, { parent: standard })
   createScope(ctx, b, { parent: minimal })
   for (const scope of [undefined, standard, minimal, a, b]) {
-    assert.deepEqual([...registry.view(scope).visible.keys()].sort(), allNames)
-    assert.equal(registry.schemas(scope).length, 31)
+    assert.deepEqual(
+      registry
+        .getAll(scope)
+        .map((tool) => tool.name)
+        .sort(),
+      allNames,
+    )
+    assert.equal(registry.getAll(scope).length, 31)
   }
   for (const agent of [a, b]) {
     const tool = registry.get('github_detect_repositories', agent)
@@ -167,5 +179,5 @@ test('real pinned DSH registry exposes host tools across preset/session scopes a
     { code: 'CANCELLED' },
   )
   for (const scope of [undefined, standard, minimal, a, b])
-    assert.equal(registry.view(scope).visible.size, 0)
+    assert.equal(registry.getAll(scope).length, 0)
 })

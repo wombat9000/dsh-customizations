@@ -35,10 +35,10 @@ import {
   fetchYoutubeDuration,
 } from '../dist/src/index.js'
 
-// DSH 0.2.2 moved the TypeScript SDK renderer to the PTC executor.
+// DSH 0.2.2 moved the TypeScript SDK renderer to the PTC executor; 0.3.0 renamed it to the PTC registry.
 const cli = createRequire(createRequire(import.meta.url).resolve('@deepseek-ai/dsh/package.json'))
 const { renderToolsSdk } = await import(
-  pathToFileURL(cli.resolve('@deepseek-ai/dsh-tool-executor-ptc')).href
+  pathToFileURL(cli.resolve('@deepseek-ai/dsh-tool-registry-ptc')).href
 )
 
 const VIDEO_ID = 'dQw4w9WgXcQ'

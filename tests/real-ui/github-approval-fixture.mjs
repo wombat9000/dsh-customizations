@@ -13,6 +13,15 @@ import {
 const require = createRequire(import.meta.url)
 const cli = createRequire(require.resolve('@deepseek-ai/dsh/package.json'))
 const { scopeTarget } = await import(pathToFileURL(cli.resolve('@deepseek-ai/dsh-scope')).href)
+// DSH 0.3.0 opens a Session read-only; resolve its Agent the way the session
+// controller does before the first prompt.
+async function liveAgent(ctx, id) {
+  const live = ctx.get('agents')?.get(id)
+  if (live) return live
+  const found = await ctx.get('sessionController')?.agents.resolveAgent(id)
+  return found && 'agent' in found ? found.agent : undefined
+}
+
 export const commandSessionId = 'visual-test-github-approval-command'
 export const commandWorkspace = 'github-approval-command-workspace'
 export const commandText = 'printf "synthetic command only\\n"'
@@ -165,13 +174,13 @@ export function registerApprovalFixture(ctx) {
             const { action, operation = 'createIssue' } = JSON.parse(raw)
             const sessionId = operation === 'command' ? commandSessionId : githubSessionId
             if (action === 'state')
-              return reply(200, { outcome, ready: Boolean(ctx.get('agents')?.get(sessionId)) })
+              return reply(200, { outcome, ready: Boolean(await liveAgent(ctx, sessionId)) })
             if (action === 'cancel') {
               pending?.abort()
               return reply(200, { outcome: 'cancelled' })
             }
             if (action !== 'start') return reply(400, {})
-            const agent = ctx.get('agents')?.get(sessionId)
+            const agent = await liveAgent(ctx, sessionId)
             if (!agent) return reply(409, { error: 'Open the seeded GitHub session first.' })
             pending?.abort()
             await completion

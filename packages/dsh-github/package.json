@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-github",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "description": "Preset-neutral GitHub tools with exact approvals and session-scoped issue grants",
   "type": "module",
@@ -42,7 +42,7 @@
     "build:host": "node scripts/build-host.mjs"
   },
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "dsh": {
     "bundle": {
@@ -54,6 +54,6 @@
   },
   "license": "UNLICENSED",
   "peerDependencies": {
-    "@deepseek-ai/dsh": "0.2.2-rc.5"
+    "@deepseek-ai/dsh": "0.3.0-rc.5"
   }
 }

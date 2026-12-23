@@ -1,8 +1,8 @@
 {
   "name": "@local/dsh-google-auth",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
-  "description": "Shared Google OAuth and explicit integration permissions for DSH 0.2.2-rc.5",
+  "description": "Shared Google OAuth and explicit integration permissions for DSH 0.3.0-rc.5",
   "type": "module",
   "main": "dist/src/index.js",
   "exports": {
@@ -27,7 +27,7 @@
     "typecheck:client": "node scripts/typecheck.mjs"
   },
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "dsh": {
     "bundle": {
@@ -41,10 +41,10 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "3.19.0"
+    "@deepseek-ai/schemastery": "3.20.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh": "0.2.2-rc.5",
+    "@deepseek-ai/dsh": "0.3.0-rc.5",
     "react": "18.3.1"
   },
   "license": "UNLICENSED"

@@ -18,7 +18,9 @@ const { default: CredentialsLocal, parseCredentialsDocument } = await installed(
 const { credentialKey } = await installed('@deepseek-ai/dsh-credentials')
 const { default: LlmRuntime } = await installed('@deepseek-ai/dsh-llm')
 const pi = await installed('@deepseek-ai/dsh-llm-pi-ai')
-const { HostConnectionService } = await installed('@deepseek-ai/dsh-client-connection')
+const { ConnectionAuthentication, HostConnectionService } = await installed(
+  '@deepseek-ai/dsh-client-connection',
+)
 const { default: Storage } = await installed('@deepseek-ai/dsh-storage')
 const StorageJson = await installed('@deepseek-ai/dsh-storage-json')
 const StorageDomain = await installed('@deepseek-ai/dsh-storage-domain')
@@ -332,10 +334,10 @@ test(
     })
 
     // Supply the Connection endpoint boundary. Cordis, authorization and the store are real.
-    const browserPeer = { signal: t.signal }
+    const browserPeer = { principal: { kind: 'owner' }, signal: t.signal }
+    const guest = { principal: { kind: 'guest' }, signal: t.signal }
     let handler
     f.ctx.provide('connection', {
-      browserPeer,
       rpc: {
         handle(channel, handle) {
           assert.equal(channel, OAUTH_CHANNEL)
@@ -355,7 +357,7 @@ test(
 
     const call = (endpoint, payload = {}, peer = browserPeer) =>
       handler(endpoint, payload, t.signal, peer)
-    assert.equal((await call('start', {}, { signal: t.signal })).ok, false)
+    assert.equal((await call('start', {}, guest)).ok, false)
     const cancelled = (await call('start')).value
     await entered[0].promise
     assert.deepEqual(await call('status', cancelled), { ok: true, value: { phase: 'starting' } })
@@ -370,7 +372,7 @@ test(
 
     const successful = (await call('start')).value
     await entered[1].promise
-    assert.equal((await call('status', successful, { signal: t.signal })).ok, false)
+    assert.equal((await call('status', successful, guest)).ok, false)
     assert.equal((await call('status', { id: 'unrelated-tab' })).ok, false)
     assert.deepEqual(await call('status', successful), {
       ok: true,
@@ -428,7 +430,10 @@ test(
     await f.ctx
       .plugin({
         apply: (ctx) => {
-          new HostConnectionService(ctx, [], {})
+          new ConnectionAuthentication(ctx)
+          ctx.inject(['connection.authentication'], (authenticated) => {
+            new HostConnectionService(authenticated, [])
+          })
         },
       })
       .await()

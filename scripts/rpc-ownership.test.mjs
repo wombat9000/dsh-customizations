@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url)
 const launcher = require.resolve('@deepseek-ai/dsh/package.json')
 const webRequire = createRequire(createRequire(launcher).resolve('@deepseek-ai/dsh-web-app'))
 const { Context, Service } = await import(pathToFileURL(webRequire.resolve('@deepseek-ai/cordis')))
-const { HostConnectionService } = await import(
+const { ConnectionAuthentication, HostConnectionService } = await import(
   pathToFileURL(webRequire.resolve('@deepseek-ai/dsh-client-connection'))
 )
 
@@ -39,7 +39,10 @@ for (const traced of [false, true]) {
       .plugin({
         name: 'connection-fixture',
         apply(owner) {
-          new HostConnectionService(owner, [], {})
+          new ConnectionAuthentication(owner)
+          owner.inject(['connection.authentication'], (authenticated) => {
+            new HostConnectionService(authenticated, [])
+          })
         },
       })
       .await()

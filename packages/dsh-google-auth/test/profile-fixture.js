@@ -49,7 +49,7 @@ export async function profileFixture(t, { rows, builtins, setup = () => {} }) {
     installAnchor: join(home, 'package.json'),
     cwd: home,
     home,
-    overlays: [],
+    overlayPaths: [],
     telemetryDisabledEnv: undefined,
   }
   const contexts = []

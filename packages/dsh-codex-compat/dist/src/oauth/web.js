@@ -49,13 +49,13 @@ async function reconnect(authorization, key, attempt, method, peerSignal) {
 }
 /** Scope device codes and cancellation to the initiating browser's attempt handle. */
 export function mountWebReconnect(ctx, key) {
-    const connection = ctx.connection;
     const attempts = new Map();
     let active;
     ctx.effect(() => {
         let closed = false;
         const unregister = registerRpc(ctx, OAUTH_CHANNEL, async (endpoint, input, signal, peer) => {
-            if (closed || peer !== connection.browserPeer || signal.aborted || peer.signal.aborted)
+            // DSH 0.3.0 admits each browser request as its own owner Peer; browserPeer is in-process only.
+            if (closed || peer.principal.kind !== 'owner' || signal.aborted || peer.signal.aborted)
                 return failure('Open Codex settings in the DSH browser to reconnect.');
             if (endpoint === 'start') {
                 if (!isObject(input) || Object.keys(input).some((key) => key !== 'method'))

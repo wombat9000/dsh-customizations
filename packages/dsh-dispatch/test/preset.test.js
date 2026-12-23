@@ -17,6 +17,7 @@ import {
   patch,
   standardPatch,
 } from './fixtures.js'
+import { detachedSession } from '../../../tests/support/detached-session.mjs'
 
 // Real Loader, preset registry, tool registry/executor, Standard preset, and
 // Host-wide GitHub tools. Agents are minted as real scopes under each preset
@@ -40,7 +41,6 @@ async function mountedHost(t) {
   const mounted = await host(t, f, rows, { before: (ctx) => durableStorage(t, ctx) })
   const roster = mounted.ctx.get('agentPresets')
   const { createScope, scopeTarget } = await installed('@deepseek-ai/dsh-scope')
-  const { Session } = await installed('@deepseek-ai/dsh-session')
   let count = 0
   const lease = async (id) => {
     const scope = await roster.acquireScope(id)
@@ -49,14 +49,15 @@ async function mountedHost(t) {
   }
   const agentIn = async (lease) => {
     const id = `agent-${++count}`
-    const session = Session.create(id, undefined, {
+    const session = detachedSession({
       version: 4,
       id,
       createdAt: 0,
       isSeeded: false,
       cwd: f.directory,
     })
-    const agent = { id, session, followup() {}, steer() {} }
+    // 0.3.0 tool-web reads the agent's current model provider on agent/created.
+    const agent = { id, session, model: { current: () => undefined }, followup() {}, steer() {} }
     const scope = createScope(mounted.ctx, agent, { parent: lease.key })
     t.after(() => scope.dispose())
     agent.ctx = scope.ctx
@@ -64,7 +65,11 @@ async function mountedHost(t) {
     return agent
   }
   const tools = mounted.ctx.get('tools')
-  const names = (key) => [...tools.view(key).visible.keys()].sort()
+  const names = (key) =>
+    tools
+      .getAll(key)
+      .map((tool) => tool.name)
+      .sort()
   return { ...mounted, f, rows, lease, agentIn, tools, names }
 }
 
@@ -119,8 +124,8 @@ test('publication: one host row, two additive presets, and the Standard notice',
   const f = await fixture(t)
   const manifest = await json(join(f.packaged, 'package.json'))
   assert.equal(manifest.name, '@local/dsh-dispatch')
-  assert.equal(manifest.peerDependencies['@deepseek-ai/dsh'], '0.2.2-rc.5')
-  assert.equal((await json(cli.resolve('@deepseek-ai/dsh/package.json'))).version, '0.2.2-rc.5')
+  assert.equal(manifest.peerDependencies['@deepseek-ai/dsh'], '0.3.0-rc.5')
+  assert.equal((await json(cli.resolve('@deepseek-ai/dsh/package.json'))).version, '0.3.0-rc.5')
   assert.equal(manifest.dependencies, undefined)
   assert.equal(manifest.devDependencies, undefined)
   const own = declarations([join(f.packaged, 'cordis.patch.yml')])
